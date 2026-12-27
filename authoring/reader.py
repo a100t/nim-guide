@@ -5,7 +5,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 from pygments import highlight
 from pygments.lexers import NimrodLexer
 from pygments.formatters import HtmlFormatter
-from book import ROOT, NAME, VERSION, read_book, files, decisions
+from book import ROOT, NAME, VERSION, TASKS, read_book, files, decisions
 
 
 def contents(lessons, exercises):
@@ -76,7 +76,10 @@ def render():
 <p>{len(lessons)} programs · {len(chapters)} chapters · {len(exercises)} exercises</p></header>
 <p>Open a program below, or use Find to search all code. The ZIP includes both versions of every program and a practice kit.</p>
 <div class="map">''']
-    out.extend(link(f'ch{i}', f'{i:02}   {chapter}') for i, chapter in enumerate(chapters,1))
+    for task, ids in TASKS.items():
+        out.append(f'<div class="task"><h3>{esc(task)}</h3>')
+        out.extend(link(f'ch{i}', f'{i:02}   {chapters[i-1]}') for i in ids)
+        out.append('</div>')
     out.append('</div><h2>Program index</h2>')
     for i, chapter in enumerate(chapters):
         out.append(f'<section id="ch{i+1}"><h3>{i+1:02} &nbsp; {chapter}</h3>')

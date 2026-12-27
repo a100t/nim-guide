@@ -1,0 +1,393 @@
+# Read unfamiliar declarations
+@@ Recognize the same identifier | style insensitivity, underscores, identifiers | 86
+let itemCount = 3
+let ItemCount = 9
+echo item_count, " ", ItemCount
+== 3 9
+item_count | This spelling finds `itemCount`. Nim ignores underscores and differences in ASCII letter case after the first character in ordinary identifier comparisons.
+let ItemCount = 9 | The first character remains case-sensitive. The capital I makes this a different name despite the identical suffix.
+Keep one spelling throughout your own code. Style-insensitive matching helps when reading bindings or older APIs. It does not change how string comparisons or string-keyed tables behave.
+echo item_count, " ", ItemCount | echo itemCount, " ", itemCOUNT | 3 3 | Both names now start with lowercase i. Later changes of capitalization no longer distinguish them.
+! let ItemCount = 9 | let item_count = 9 | redefinition | A second declaration in the same scope collides with the first because the underscore adds no distinction.
+
+@@ Give a local calculation scope | block expression, shadowing | 2
+let price = 50
+let due = block:
+  let discount = 7
+  let price = 40
+  price - discount
+echo price, " ", due
+== 50 33
+let due = block: | The block's final expression supplies the value, while its intermediate names stay local to the block.
+let price = 40 | This declaration shadows the outer binding until the end of the block. It does not assign to the outer `let`.
+Use a block expression to keep a one-off calculation together. If the name hiding is accidental, prefer an explicit name such as `salePrice`. A procedure is a better boundary for repeated use.
+let price = 40 | let salePrice = 40 | 50 43 | The subtraction still refers to `price`. Renaming only the inner declaration makes it read the outer 50 instead.
+
+@@ Supply field defaults | field initializer, default construction, object defaults | 13
+type Retry = object
+  attempts: int = 3
+  waitMs: int = 50
+
+let custom = Retry(waitMs: 0)
+let base = Retry()
+echo custom.attempts, " ", custom.waitMs
+echo base.attempts, " ", base.waitMs
+== 3 0\n3 50
+attempts: int = 3 | Give a field a default in the type declaration. An object constructor can omit it without getting the usual integer zero.
+Retry(waitMs: 0) | Supplying zero intentionally overrides the default. The constructor distinguishes an omitted field from an explicitly supplied zero.
+Defaults keep ordinary construction short. If fields constrain each other, use a validating factory and keep invalid combinations out of the public interface.
+let custom = Retry(waitMs: 0) | let custom = Retry(attempts: 0) | 0 50\n3 50 | Only the named field loses its default. The independently constructed base remains unchanged.
+
+@@ Make a return value optional to use | discardable, ignored result, discard | 9
+proc addOne(xs: var seq[int]; n: int):
+    int {.discardable.} =
+  xs.add n
+  xs.len
+
+var ids: seq[int]
+addOne(ids, 5)
+let size = addOne(ids, 8)
+echo size, " ", ids
+== 2 @[5, 8]
+{.discardable.} | The procedure returns the new length. This pragma lets a caller use just the mutation without writing an explicit `discard`.
+let size = addOne(ids, 8) | Another call captures the same procedure's result. The pragma has no effect on whether the body runs.
+Reserve this convention for operations with a meaningful primary side effect. Keep failure indicators hard to ignore. An ordinary unused return value can be explicitly discarded at an individual call site.
+addOne(ids, 5) | discard addOne(ids, 3) | 2 @[3, 8] | Writing `discard` explicitly still performs the first insertion. Only the inserted number changes.
+
+@@ Declare a later procedure | forward declaration, mutual recursion | 85
+func odd(n: int): bool
+
+func even(n: int): bool =
+  if n == 0: true else: odd(n - 1)
+
+func odd(n: int): bool =
+  if n == 0: false else: even(n - 1)
+
+echo even(4)
+== true
+func odd(n: int): bool | The first line ends without an equals sign or body. It makes the signature available before the implementation below.
+else: even(n - 1) | Now both directions of the dependency can be resolved. For this small nonnegative input each call decreases the distance to zero.
+This illustrates declaration order. In actual parity code use `mod` to avoid recursion and to cover negative inputs. A forward declaration is useful when two procedures genuinely need one another.
+echo even(4) | echo even(5) | false | One more step reaches the opposite base case. The two procedures agree about where the sequence stops.
+
+@@ Visit unlike fields | fieldPairs, field reflection, heterogeneous fields | 78
+type ResultRow = object
+  name: string
+  count: int
+  active: bool
+
+let r = ResultRow(name: "ink", count: 4)
+for key, value in fieldPairs(r):
+  when value is int:
+    echo key, "=", value
+== count=4
+fieldPairs(r) | The compiler expands a traversal over fields. Each expansion can have a different type for `value`; no heterogeneous sequence is needed.
+when value is int: | Select the body at compile time for the integer field. Only its name and value reach `echo`.
+This is useful for small structural utilities. Depending on field names couples the output to the type declaration, so define an explicit schema when external consumers require stable keys.
+when value is int: | when value is bool: | active=false | The boolean field was not set by the constructor. Its default is now visible.
+
+# Build text and URLs
+@@ Append to one string | newStringOfCap, string.add, string builder | 12
+let parts = ["red", "", "blue"]
+var line = newStringOfCap(32)
+for part in parts:
+  if part.len == 0: continue
+  if line.len > 0: line.add ','
+  line.add part
+echo line
+== red,blue
+newStringOfCap(32) | Reserve initial space while keeping the length zero. Appending beyond the reservation can still grow the string.
+if line.len > 0: line.add ',' | Emit a separator only after some nonempty text has already been written. This works because the previous guard skips empty pieces.
+For a known list of fields that must all survive, use `join`. Building incrementally makes it easier to skip records or emit different formatting for each one.
+if part.len == 0: continue | if part == "blue": continue | red, | The empty field now contributes a comma after red. The new policy leaves a trailing separator.
+
+@@ Keep a final empty line | splitLines, line endings, CRLF | 94
+import std/strutils
+
+let data = "a\r\nb\n"
+let rows = data.splitLines()
+echo rows.len
+for row in rows: echo "[", row, "]"
+== 3\n[a]\n[b]\n[]
+data.splitLines() | In this value context the call returns a sequence. A CRLF pair is one separator and the final newline leaves an empty suffix.
+for row in rows: | Traverse the materialized strings. The empty final element is visible because the output adds brackets around each value.
+Splitting an existing string at line boundaries and reading records from a stream have different end rules. Choose deliberately when a trailing blank field carries information.
+let data = "a\r\nb\n" | let data = "a\r\nb" | 2\n[a]\n[b] | The last row no longer ends at a separator. There is no empty suffix to preserve.
+
+@@ Remove only a real suffix | removeSuffix, endsWith, literal suffix | 38
+import std/strutils
+
+var name = "data.log.log"
+name.removeSuffix(".log")
+echo name
+== data.log
+var name = "data.log.log" | The destination must be writable. This API changes its argument instead of returning an independently transformed string.
+name.removeSuffix(".log") | Remove one complete matching suffix at the end. The same bytes earlier in the string do not participate.
+Use `endsWith` to inspect without changing a value. A global replacement would remove every occurrence, and trimming a set of characters does not express a literal suffix.
+name.removeSuffix(".log") | name.removeSuffix(".txt") | data.log.log | The requested suffix is absent. The original spelling survives in full.
+
+@@ Encode a query value | encodeQuery, percent encoding, std/uri | 137
+import std/uri
+
+let fields = [("q", "tea & cake"),
+              ("page", "2")]
+echo encodeQuery(fields)
+== q=tea+%26+cake&page=2
+"tea & cake" | The ampersand belongs to one value. Concatenating it directly into a query could give it the meaning of a field separator.
+encodeQuery(fields) | Encode components before inserting separators. Here spaces become plus signs and the literal ampersand becomes `%26`.
+Keep unencoded values until constructing the query. Encoding already escaped text again also escapes its percent signs. Apply path and query rules to their own components.
+echo encodeQuery(fields) | echo encodeQuery(fields, usePlus = false) | q=tea%20%26%20cake&page=2 | The value is unchanged, but spaces now use percent encoding. The actual field separator is still a literal ampersand.
+
+@@ Read repeated query keys | decodeQuery, repeated keys, URL decoding | 26
+import std/uri
+
+let query = "tag=a+b&tag=c%2Bd"
+for k, v in decodeQuery(query):
+  echo k, ":", v
+== tag:a b\ntag:c+d
+decodeQuery(query) | Visit decoded name and value pairs. Both occurrences of the same key reach the loop; a single-value table assignment would overwrite one.
+"tag=a+b&tag=c%2Bd" | With the default query convention a raw plus represents a space. `%2B` represents a literal plus in the second value.
+Choose a duplicate policy before building a table. Preserve the sequence of pairs when order matters, or group values into a sequence per key when looking them up later.
+let query = "tag=a+b&tag=c%2Bd" | let query = "tag=a%26b&tag=c" | tag:a&b\ntag:c | The encoded ampersand belongs to a decoded value. It does not introduce a third key.
+
+@@ Separate URL components | parseUri, hostname, fragment | 136
+import std/uri
+
+let base = "https://example.org"
+let u = parseUri(base & "/a?q=7#row")
+echo u.hostname, " ", u.path
+echo u.query, " / ", u.anchor
+== example.org /a\nq=7 / row
+parseUri(base & "/a?q=7#row") | Parse a string into components without performing a network request. The path starts at the slash following the authority.
+u.query, " / ", u.anchor | The query excludes the question mark. The anchor is the fragment following the hash mark; neither is part of the path.
+Parse the overall structure before decoding individual components. A syntactically parsed URI still needs application-level checks such as whether the requested scheme is supported.
+let u = parseUri(base & "/a?q=7#row") | let u = parseUri(base & "/b?q=8#next") | example.org /b\nq=8 / next | The origin stays the same while the path, query and fragment all change independently.
+
+# Manage a directory of files
+@@ Normalize a relative path | normalizedPath, joinPath, parentDir | 92
+import std/os
+
+let raw = "work" / "old" / ".." / "new"
+let path = normalizedPath(raw)
+echo extractFilename(path)
+echo parentDir(path)
+== new\nwork
+normalizedPath(raw) | Simplify path components lexically. In this example the old directory and the following parent traversal cancel each other.
+parentDir(path) | Extract the directory portion after normalization. No part of this example needs to exist on disk.
+Lexical normalization cannot tell where a symbolic link leads. Use it for representation, and do not infer filesystem identity or authorization from a normalized spelling alone.
+let raw = "work" / "old" / ".." / "new" | let raw = "work" / "." / "new" | new\nwork | A current-directory component also disappears, so two spellings reach the same normalized path.
+
+@@ List matching files in order | walkDir, pcFile, directory order | 34
+import std/[os, tempfiles, algorithm]
+
+proc list(ext: string) =
+  let dir = createTempDir("list", "")
+  defer: removeDir(dir)
+  for s in ["b.md", "a.md", "x.txt"]:
+    writeFile(dir / s, s)
+  var names: seq[string]
+  for k, path in walkDir(dir):
+    if k == pcFile and splitFile(path).ext == ext:
+      names.add extractFilename(path)
+  names.sort()
+  for s in names: echo s
+
+list(".md")
+== a.md\nb.md
+for k, path in walkDir(dir): | The iterator supplies the kind and the path for each immediate entry. Check the kind before treating an entry as a regular file.
+names.sort() | Directory enumeration need not arrive in the desired order. Sort the selected basenames before printing a reproducible report.
+This fixture owns its temporary directory, so recursive cleanup is appropriate. On arbitrary directories also decide whether to include symbolic links and how to report access failures.
+list(".md") | list(".txt") | x.txt | Only the text file satisfies the new extension filter. No assumption about traversal order is needed.
+
+@@ Traverse nested directories | walkDirRec, createDir, recursion | 140
+import std/[os, tempfiles]
+
+proc count(): int =
+  let root = createTempDir("tree", "")
+  defer: removeDir(root)
+  createDir(root / "sub")
+  writeFile(root / "a", "1")
+  writeFile(root / "sub" / "b", "2")
+  for path in walkDirRec(root):
+    inc result
+
+echo count()
+== 2
+createDir(root / "sub") | Create the parent before writing a child file. All names live under this call's fresh temporary root.
+walkDirRec(root) | The default traversal descends into directories and yields files. The subdirectory is not counted as a third file.
+This simple count is independent of enumeration order. When displaying names from several directories, keep relative paths so identical basenames do not become indistinguishable.
+writeFile(root / "sub" / "b", "2") | writeFile(root / "a", "2") | 1 | The second write now replaces the contents of an existing file instead of creating a second entry.
+
+@@ Copy a file before changing it | copyFile, moveFile, fileExists | 93
+import std/[os, tempfiles]
+
+proc demo() =
+  let dir = createTempDir("save", "")
+  defer: removeDir(dir)
+  let src = dir / "draft"
+  let dst = dir / "saved"
+  writeFile(src, "first")
+  copyFile(src, dst)
+  echo fileExists(src), " ", readFile(dst)
+
+demo()
+== true first
+copyFile(src, dst) | Create a separate file at the destination. The source still exists after a successful copy.
+fileExists(src) | This observation checks the result of the operation. It is not a lock against another process changing the file later.
+Both paths are controlled by this temporary fixture. Establish an overwrite policy before copying into a real user's directory. A move changes where the original is available and can cross filesystem boundaries.
+copyFile(src, dst) | moveFile(src, dst) | false first | The destination still contains the text, but the original name is gone after the move.
+
+@@ Append instead of replacing | fmAppend, fmWrite, write | 96
+import std/[os, tempfiles]
+
+proc demo() =
+  let dir = createTempDir("log", "")
+  defer: removeDir(dir)
+  let path = dir / "events"
+  writeFile(path, "A")
+  block:
+    let f = open(path, fmAppend)
+    defer: close(f)
+    f.write("B")
+  echo readFile(path)
+
+demo()
+== AB
+open(path, fmAppend) | Open a writer that appends at the end. The existing A remains part of the file.
+f.write("B") | Write only the supplied text, without a line terminator. Leaving the inner block closes the file before the following read.
+Opening an existing file with `fmWrite` truncates it. Choose the mode deliberately. The example has one writer; it makes no claim about multi-writer record boundaries.
+let f = open(path, fmAppend) | let f = open(path, fmWrite) | B | The file is cleared when opened, before the new data is written.
+
+@@ Measure stored bytes | getFileSize, file size, byte count | 41
+import std/[os, tempfiles, unicode]
+
+proc show(text: string) =
+  let dir = createTempDir("size", "")
+  defer: removeDir(dir)
+  let path = dir / "note"
+  writeFile(path, text)
+  echo getFileSize(path), " ", text.runeLen
+
+show("Aλ")
+== 3 2
+getFileSize(path) | Read the logical file length in bytes. No file contents need to be loaded to answer that question.
+text.runeLen | Count decoded code points in the input text. The Greek letter occupies two UTF-8 bytes, so the two measurements differ.
+Use byte sizes for transfer limits and storage budgets. A file can change between measurement and reading; enforce strict limits while consuming the data as well.
+show("Aλ") | show("AB") | 2 2 | Two ASCII letters occupy exactly two bytes. The two counts agree only because of the chosen text.
+
+# Combine operations in a program
+@@ Tally normalized tags | word count, normalization, histogram | 27
+import std/[strutils, tables]
+
+proc tally(text: string) =
+  var counts = initCountTable[string]()
+  for word in text.splitWhitespace:
+    counts.inc word.toLowerAscii
+  for key in ["nim", "zip"]:
+    echo key, ":", counts[key]
+
+tally("Nim  nim\tZIP")
+== nim:2\nzip:1
+counts.inc word.toLowerAscii | Normalize before counting so keys differing only in ASCII case share a bucket. The iterator splits runs of spaces and tabs.
+for key in ["nim", "zip"]: | Query a fixed reporting vocabulary. This both fixes the output order and includes missing keys with count zero.
+Tokenization policy is part of the result. This code does not remove punctuation. If a comma separates tags, split on commas explicitly instead of assuming whitespace alone is enough.
+tally("Nim  nim\tZIP") | tally("nim, nim") | nim:1\nzip:0 | The first token includes a comma and lands in another bucket. The missing zip count still appears.
+
+@@ Sum a sliding window | rolling sum, window, deque | 64
+import std/deques
+
+proc windows(xs: openArray[int]; width: int) =
+  if width <= 0: return
+  var q = initDeque[int]()
+  var total = 0
+  for x in xs:
+    if q.len == width: total -= q.popFirst()
+    q.addLast x
+    total += x
+    if q.len == width: echo total
+
+windows([3, 2, 4, 1], 3)
+== 9\n7
+if q.len == width: total -= q.popFirst() | Evict the oldest item before appending a replacement. Removing 3 drops the first full sum from 9 to 6.
+if q.len == width: echo total | Suppress incomplete windows. After appending 1 the second full sum is 7.
+Keep at most one window in memory and do constant work per item instead of summing overlapping slices. This small input assumes every intermediate total fits an integer.
+windows([3, 2, 4, 1], 3) | windows([3, 2, 4, 1], 2) | 5\n6\n5 | The first result arrives one item sooner and the same input now contains three complete windows.
+
+@@ Import rows with line numbers | line diagnostics, parse failure, batch import | 52
+import std/strutils
+
+proc importRows(rows: openArray[string]) =
+  var accepted: seq[int]
+  for i, raw in rows:
+    try:
+      accepted.add parseInt(raw.strip)
+    except ValueError:
+      echo "bad row ", i + 1
+  echo accepted
+
+importRows([" 7", "?", "0"])
+== bad row 2\n@[7, 0]
+accepted.add parseInt(raw.strip) | Prepare and validate a value before adding it. An exception during conversion prevents the append from running.
+echo "bad row ", i + 1 | Report the input's one-based line number. A count of accepted rows would lose the positions of earlier failures.
+The handler is inside the loop so a malformed field does not end the batch. This contract deliberately accepts partial success. Stage all entries separately if a single bad row should cancel the import.
+importRows([" 7", "?", "0"]) | importRows(["?", "?", "0"]) | bad row 1\nbad row 2\n@[0] | Two independent failures are reported and zero still reaches the output.
+
+@@ Rank a grouped report | grouped totals, stable report, sorted keys | 120
+import std/[tables, algorithm, sequtils]
+
+let rows = [("b", 2), ("a", 3), ("b", 1)]
+var totals = initTable[string, int]()
+for (name, qty) in rows:
+  totals.mgetOrPut(name, 0) += qty
+let keys = toSeq(totals.keys)
+for k in keys.sortedByIt((-totals[it], it)):
+  echo k, ":", totals[k]
+== a:3\nb:3
+totals.mgetOrPut(name, 0) += qty | Update the existing slot or initialize a missing total to zero. The two b entries contribute to the same total.
+(-totals[it], it) | Ascending tuple order on a negated quantity puts higher totals first. The second key sorts ties by name independently of table traversal order.
+Use this key only when totals and their negations fit. In particular the lowest signed integer has no representable positive counterpart. A reversed `cmp` avoids that negation for unrestricted values.
+let rows = [("b", 2), ("a", 3), ("b", 1)] | let rows = [("b", 2), ("a", 3), ("b", 2)] | b:4\na:3 | The extra unit breaks the tie. The primary key now takes precedence over alphabetical order.
+
+@@ Validate all changes before writing | staged update, rollback, validation | 110
+proc debit(stock: var seq[int];
+           amounts: openArray[int]): bool =
+  if amounts.len != stock.len: return false
+  var draft = stock
+  for i, n in amounts:
+    if n < 0 or n > draft[i]: return false
+    draft[i] -= n
+  stock = move(draft)
+  true
+
+var bins = @[4, 2]
+let ok = debit(bins, [3, 5])
+echo ok, " ", bins
+== false @[4, 2]
+var draft = stock | Stage changes in a sequence of integer values. The first subtraction modifies the draft only. The second request exceeds the available amount.
+stock = move(draft) | Publish the draft only after every check succeeds. No code needs to roll back earlier changes on a rejected request.
+This gives all-or-nothing behavior for validation failures in a single thread. It costs a copy. A sequence of references would require a different staging policy because the referents could still be shared.
+let ok = debit(bins, [3, 5]) | let ok = debit(bins, [3, 2]) | true @[1, 0] | The second request now exactly fits. Both subtractions become visible together.
+
+@@ Separate parsing from presentation | module design, optional result, input boundary | 85
+-- quantities.nim
+import std/[options, strutils]
+
+proc units*(raw: string): Option[int] =
+  try:
+    let n = parseInt(raw.strip)
+    if n >= 0: return some(n)
+  except ValueError: discard
+  none(int)
+-- main.nim
+import std/options
+import quantities
+
+for field in ["3", "?", "0"]:
+  let n = units(field)
+  if n.isSome: echo n.get, " units"
+  else: echo "check input"
+== 3 units\ncheck input\n0 units
+proc units*(raw: string): Option[int] = | The public operation owns trimming, conversion and the domain rule. Representation errors and negative values both produce absence.
+if n.isSome: echo n.get, " units" | The program owns the wording. A successful zero is displayed rather than mistaken for missing input.
+Save both files together. Clients import `std/options` explicitly because importing the parser does not re-export that module. To distinguish malformed text from negative quantities, replace the option with a tagged result.
+for field in ["3", "?", "0"]: | for field in ["-3", " 8 ", "0"]: | check input\n8 units\n0 units | The negative integer parses but fails the domain rule. The padded integer succeeds after trimming.

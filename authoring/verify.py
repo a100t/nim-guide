@@ -63,7 +63,7 @@ def verify():
     jobs = [(compiler, f'{kind}/{item.n:03}', sources, output, rejection)
             for item in lessons + exercises for kind, sources, output, rejection in item.variants()]
     print(version.splitlines()[0], '·', len(jobs), 'checks', flush=True)
-    with ThreadPoolExecutor(max_workers=2, thread_name_prefix='build') as pool:
+    with ThreadPoolExecutor(max_workers=int(os.environ.get('NIM_JOBS', 2)), thread_name_prefix='verify') as pool:
         ok = 0
         for i, passed in enumerate(pool.map(check, jobs), 1):
             ok += passed

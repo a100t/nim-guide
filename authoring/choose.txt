@@ -81,3 +81,19 @@ Are equal elements already grouped? | 119 Use the sorted fast path of `deduplica
 Which write syntax fits? | 122 Define `[]=` for coordinates in an indexed collection. | 123 Define a setter for a named property with a simple update policy.
 What will the loop consume? | 124 Define `items` to emit one element per iteration. | 125 Define `pairs` to associate a meaningful position with each value.
 What defines a record? | 121 Use `$` to choose a useful display representation. | 126 Define equality and hashing together when identity omits a displayed field.
+
+Does this name refer to the same binding? | 127 Compare the first character before ignoring underscores and later ASCII case. | 128 Check whether an inner block introduces a fresh local with the same spelling.
+Who supplies the default? | 7 Use default parameters to make call arguments optional. | 129 Use field initializers when every ordinary constructor needs the same defaults.
+Which part of the signature matters? | 130 A `discardable` return can be ignored at a call site. | 131 A header without a body may declare a procedure implemented later.
+
+Which empty strings matter? | 133 Skip empty pieces explicitly when building a compact list. | 134 Keep the final empty suffix when splitting text for exact record counts.
+Is the input structured? | 135 Use `removeSuffix` for a literal ending. | 138 Use `parseUri` to separate path, query and fragment before examining them.
+Are values going in or coming out? | 136 Use `encodeQuery` to separate literal text from query syntax. | 137 Use `decodeQuery` to visit repeated keys without losing their order.
+
+Which entries belong in the report? | 140 Visit immediate entries with `walkDir` and check their kind. | 141 Use `walkDirRec` when descendants count too.
+What should happen to the old contents? | 142 Copy a file to preserve it at another path. | 143 Open for append to retain the existing prefix while adding more data.
+Is a filesystem query necessary? | 139 Normalize a path string without accessing the disk. | 144 Use `getFileSize` to inspect the actual stored byte count.
+
+How long should history last? | 145 Count every occurrence across the full input. | 146 Evict an old item from a deque to maintain a fixed-size window.
+What does a bad input cancel? | 147 Handle failures per row when partial imports are welcome. | 149 Apply changes to a draft when one rejection must cancel the full batch.
+Where should presentation live? | 148 Choose a deterministic report order separately from aggregation. | 150 Let the caller choose display text while a module handles parsing.

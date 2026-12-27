@@ -1,7 +1,7 @@
 """Turn the shared records into a single editable, package-free Typst document."""
 from json import dumps
 import subprocess
-from book import NAME, VERSION, ROOT, HERE, files, read_book, decisions
+from book import NAME, VERSION, ROOT, HERE, TASKS, files, read_book, decisions
 from reader import render
 
 
@@ -62,15 +62,17 @@ def assemble():
 
     mast('Nim · ' + VERSION, 'Task map')
     out.append('#hero()')
-    out.append('#bar("Learn by task")')
-    for i, chapter in enumerate(chapters):
-        tag(start + 6*i, f'{i+1:02}   {chapter}')
+    assert sorted(sum(TASKS.values(), [])) == list(range(1,len(chapters)+1))
     out.append('#bar("Look up or practice")')
     tag(toc, f'Find a program  ·  {len(lessons)} worked examples', True)
     tag(compare, f'Compare alternatives  ·  {len(chapters)*3} decisions', True)
     tag(practice, f'Write a procedure  ·  {len(exercises)} exercises', True)
     tag(syntax, 'Read a line  ·  syntax by chapter', True)
     tag(lookup, f'Find a name  ·  {len(terms)} entries', True)
+    for task, ids in TASKS.items():
+        out.append(f'#bar({q(task)})')
+        for i in ids:
+            tag(start + 6*(i-1), f'{i:02}   {chapters[i-1]}')
     explain('Run `nim c -r examples/001/main.nim` inside the extracted ZIP. Each edit has its own complete program. Page numbers and shaded rows are links.')
     finish()
     for group, titles in enumerate(chunks(chapters, 3)):
@@ -111,6 +113,7 @@ def assemble():
             code(good, False)
         out.append('#rule()')
         tag(compare+t.chapter, 'Choose  ·  '+choices[chapter][0][0], True)
+        tag(toc+chapter//3, 'Chapter index  ·  '+chapters[chapter])
         tag(practice+t.chapter, 'Write  ·  '+exercises[chapter].title)
         tag(start+t.related-1, 'Also  ·  '+lessons[t.related-1].title)
         tag(syntax+chapter, 'Syntax  ·  '+chapters[chapter])

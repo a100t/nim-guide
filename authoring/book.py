@@ -5,8 +5,18 @@ import re
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-NAME = 'nim-v4'
+NAME = 'nim-v5'
 VERSION = '2.4.2'
+
+TASKS = {
+    'Write and read Nim': [1, 2, 22, 15],
+    'Model and share state': [3, 10, 21],
+    'Process collections': [4, 5, 6, 20, 11],
+    'Check incoming values': [7, 8, 9, 19, 23],
+    'Reuse behavior': [12, 13, 14],
+    'Work with the system': [16, 24, 17, 18],
+    'Put the parts together': [25],
+}
 
 
 def change(code, old, new):

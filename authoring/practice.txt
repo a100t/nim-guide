@@ -393,3 +393,73 @@ $(Point((-3, 3))) | "-3,3" | miss
 $(Point((8, 8))) | "8,8"
 Use the named fields rather than numeric positions and format each integer with its built-in operator. The sign is part of each field's spelling.
 The diagonal points cannot expose a coordinate swap. Use an asymmetric point and an input with a sign to distinguish the orders.
+
+@@ Override just the delay | 129
+Build a retry policy for the supplied delay. Clamp a negative delay to zero. Preserve the attempt count declared on the type.
+type Policy = object
+  attempts: int = 3
+  delay: int = 20
+func retry(n: int): Policy =
+--
+  Policy(delay: max(n, 0))
+--
+  if n <= 0: Policy() else: Policy(delay: n)
+==
+retry(5).delay | 5
+retry(5).attempts | 3
+retry(0).delay | 0 | miss
+retry(-1).delay | 0 | miss
+Name only the delay field in the constructor. Explicit zero is an allowed choice even though the declared default is twenty.
+Falling back to the whole default object also resets the delay. That makes an immediate retry impossible.
+
+@@ Collect repeated tags | 137
+Decode the query and collect every value whose key is tag. Keep the original order and decode query spaces.
+import std/uri
+proc tags(q: string): seq[string] =
+--
+  for key, val in decodeQuery(q):
+    if key == "tag": result.add val
+--
+  for key, val in decodeQuery(q):
+    if key == "tag": return @[val]
+==
+tags("page=2") | newSeq[string]()
+tags("tag=a+b") | @["a b"]
+tags("tag=a&tag=b") | @["a", "b"] | miss
+tags("a=x&tag=a%26b") | @["a&b"]
+The decoder already separates and decodes the components. Accumulate each selected value rather than overwriting the previous one.
+Returning after the first hit makes a multi-valued key behave like a single field. The third case requires both results.
+
+@@ Select a report filename | 140
+Accept filenames whose final extension is csv, ignoring ASCII case. A suffix like .csv.bak is not a CSV file.
+import std/[os, strutils]
+func csvFile(name: string): bool =
+--
+  splitFile(name).ext.toLowerAscii == ".csv"
+--
+  name.toLowerAscii.contains(".csv")
+==
+csvFile("sales.csv") | true
+csvFile("report.CSV") | true
+csvFile("sales.csv.bak") | false | miss
+csvFile("notes") | false
+Compare the extension portion after folding its ASCII letters. Earlier dots can belong to the stem.
+A substring test accepts a backup file because the old extension is still present in the middle of the name.
+
+@@ Keep a failed transfer atomic | 149
+Move n units between two bins only if n is nonnegative and available. On failure return the unchanged pair. Assume both bins start nonnegative and their sum fits.
+type Bins = tuple[left, right: int]
+func transfer(b: Bins; n: int): Bins =
+--
+  if n < 0 or n > b.left: return b
+  (b.left - n, b.right + n)
+--
+  if n > b.left: return b
+  (b.left - n, b.right + n)
+==
+transfer((4, 2), 3) | (1, 5)
+transfer((4, 2), 4) | (0, 6)
+transfer((4, 2), 5) | (4, 2)
+transfer((4, 2), -1) | (4, 2) | miss
+Check both bounds before constructing the new tuple. Returning the original value requires no partial update or undo operation.
+Checking only the available amount allows a negative request to move stock in the opposite direction. The total still balances, so check the individual bins too.
