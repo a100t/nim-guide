@@ -1,0 +1,117 @@
+"""Single source for the listings, comparisons, exercises and test inputs."""
+from dataclasses import dataclass
+from pathlib import Path
+import re
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+NAME = 'nim-v1'
+VERSION = '2.4.2'
+
+
+def change(code, old, new):
+    lines = code.splitlines()
+    i, = [i for i, line in enumerate(lines) if line.strip() == old]
+    lines[i] = lines[i].replace(old, new)
+    return '\n'.join(lines)
+
+
+def files(code):
+    # A module example starts with its imported file and ends with main.nim.
+    parts = re.split(r'^-- (\w+\.nim)\n', code, flags=re.M)
+    if len(parts) == 1:
+        return {'main.nim': code + '\n'}
+    assert parts[0] == '' and parts[-2] == 'main.nim'
+    return {k: v.rstrip() + '\n' for k, v in zip(parts[1::2], parts[2::2])}
+
+
+@dataclass
+class Lesson:
+    n: int
+    chapter: int
+    title: str
+    terms: list
+    related: int
+    code: str
+    output: str
+    notes: list
+    rule: str
+    old: str
+    new: str
+    after: str
+    why: str
+    error: list
+
+    def variants(self):
+        yield 'examples', files(self.code), self.output, ''
+        yield 'edits', files(change(self.code, self.old, self.new)), self.after, ''
+        if self.error:
+            good, bad, message, _ = self.error
+            yield 'rejected', files(change(self.code, good, bad)), '', message
+
+
+@dataclass
+class Exercise:
+    n: int
+    title: str
+    related: int
+    contract: str
+    header: str
+    solution: str
+    miss: str
+    tests: list
+    why: str
+    trap: str
+
+    def variants(self):
+        checks = ''
+        failures = []
+        for i, (call, expected, *wrong) in enumerate(self.tests, 1):
+            checks += f'if {call} != {expected}: echo "case {i}"\n'
+            if wrong:
+                assert wrong == ['miss']
+                failures.append(f'case {i}')
+        assert failures and len(self.tests) == 4
+        for name, body, output in [('work', '  {.error: "Write the body".}', ''),
+                                   ('answer', self.solution, ''),
+                                   ('miss', self.miss, '\n'.join(failures))]:
+            source = f'# {self.contract}\n{self.header}\n{body}\n\n{checks}'
+            yield name, {name + '.nim': source}, output, 'Write the body' if name == 'work' else ''
+
+
+def read_book():
+    chapters, lessons, exercises = [], [], []
+    for path in sorted(HERE.glob('[0-9]*.txt')):
+        chunks = re.split('^# ', path.read_text(encoding='utf8'), flags=re.M)
+        for chapter in chunks[1:]:
+            name, *records = chapter.strip().split('\n@@ ')
+            chapters.append(name)
+            assert len(records) == 6, name
+            for record in records:
+                head, body = record.strip().split('\n', 1)
+                title, terms, link = head.split(' | ')
+                code, rest = body.split('\n== ')
+                output, a, b, rule, edit, *error = rest.splitlines()
+                notes = [line.split(' | ') for line in (a, b)]
+                for snippet, text in notes:
+                    assert snippet in code, (title, snippet)
+                old, new, after, why = edit.split(' | ')
+                problem = error[0].removeprefix('! ').split(' | ') if error else []
+                assert len(problem) in (0, 4) and len(error) <= 1, title
+                item = Lesson(len(lessons)+1, len(chapters), title, terms.split(', '),
+                              int(link), code, output.replace('\\n', '\n'), notes, rule,
+                              old, new, after.replace('\\n', '\n'), why, problem)
+                list(item.variants())
+                lessons.append(item)
+    practice = HERE / 'practice.txt'
+    if practice.exists():
+        for record in re.split('^@@ ', practice.read_text(encoding='utf8'), flags=re.M)[1:]:
+            head, contract, body = record.strip().split('\n', 2)
+            title, link = head.split(' | ')
+            program, cases = body.split('\n==\n')
+            header, solution, miss = program.split('\n--\n')
+            *calls, why, trap = cases.splitlines()
+            exercises.append(Exercise(len(exercises)+1, title, int(link), contract,
+                                      header, solution, miss,
+                                      [c.split(' | ') for c in calls], why, trap))
+    return chapters, lessons, exercises

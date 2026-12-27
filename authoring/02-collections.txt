@@ -1,0 +1,235 @@
+# Edit a sequence
+@@ Reserve room or create slots | newSeqOfCap, newSeq, seq, add | 24
+var ids = newSeqOfCap[int](4)
+echo ids.len
+ids.add 7
+echo ids
+== 0\n@[7]
+newSeqOfCap[int](4) | Ask for storage for four integers without adding any. An indexed assignment to slot zero would be premature.
+ids.add 7 | Append a new element at the old length. Brackets after `@` in the printed value distinguish a sequence from an array.
+Reserve when the final size is an estimate and each accepted item will be appended. Allocate a length when the next operation will fill existing positions by index.
+var ids = newSeqOfCap[int](4) | var ids = newSeq[int](4) | 4\n@[0, 0, 0, 0, 7] | Four default-initialized integers already exist, so the append writes a fifth.
+
+@@ Cut a middle section | slices, ^, backwards index | 10
+let row = @[10, 20, 30, 40]
+var middle = row[1 .. ^2]
+middle[0] = 9
+echo middle, " ", row[1]
+== @[9, 30] 20
+row[1 .. ^2] | Start at index 1. Count two positions back from the end for the inclusive upper bound. `^1` is the last element.
+middle[0] = 9 | Slicing produces a new sequence of the selected integers. Its first element has index zero; writing there leaves the source unchanged.
+Check the length before dropping fixed prefixes or suffixes. A materialized slice costs space proportional to the number of elements. Use `toOpenArray` when a consumer only needs a temporary window.
+var middle = row[1 .. ^2] | var middle = row[1 ..< ^2] | @[9] 20 | Excluding the second-last position removes 30 from the window.
+
+@@ Remove a slot | delete, del, pop | 64
+var jobs = @[8, 2, 7, 4]
+jobs.delete(1)
+echo jobs
+let next = jobs.pop()
+echo next, " ", jobs.len
+== @[8, 7, 4]\n4 2
+jobs.delete(1) | Remove the element at index 1. Later values move left to preserve their order. Removing near the front of a long sequence can be expensive.
+jobs.pop() | Take the last item and shorten the sequence. Check for a nonempty sequence first when the size is unknown.
+Choose `delete` when surviving positions must retain their relative order. Choose `del` for an unordered pool where the last element can fill the hole. Neither operation accepts an invalid position.
+jobs.delete(1) | jobs.del(1) | @[8, 4, 7]\n7 2 | The last job takes the removed slot. Now 7 is last and will be popped first.
+
+@@ Write through the loop variable | mitems, mpairs, in-place update | 32
+var scores = @[2, 5, 9]
+for score in scores.mitems:
+  score = min(score + 1, 9)
+echo scores
+== @[3, 6, 9]
+scores.mitems | Each iteration supplies a writable element of `scores`. Plain `items` provides no such write access.
+score = min(score + 1, 9) | Read the old score before overwriting it. The upper bound prevents the last score from increasing.
+Use `mpairs` when the index matters too. While iterating, update elements without changing the container's length. Appending can also relocate storage underneath a borrowed element.
+score = min(score + 1, 9) | score = score + 1 | @[3, 6, 10] | The last score now crosses the intended ceiling.
+! for score in scores.mitems: | for score in scores.items: | cannot be assigned to | The assignment requires a writable slot. Select `mitems` and iterate over a variable.
+
+@@ Copy a sequence of strings | sequence assignment, value semantics, @ | 56
+let names = @["Ada", "Ian"]
+var draft = names
+draft[0][0] = 'E'
+echo names[0], " / ", draft[0]
+== Ada / Eda
+var draft = names | A sequence assignment has value semantics in Nim 2.4. The original is used again below, so its observable contents must survive.
+draft[0][0] = 'E' | Index the sequence first, then the string. Both are values, so even a byte edit is independent in this example.
+Budget for copying the elements when keeping two versions alive. The compiler can move a value on its last use. Copying a sequence of references would copy the handles, not clone their targets.
+draft[0][0] = 'E' | draft[0].add "!" | Ada / Ada! | Growing one string also leaves the earlier snapshot alone.
+
+@@ Reuse a working buffer | setLen, len, concatenation | 19
+var row = @[8, 3, 1]
+row.setLen(1)
+row.add [5, 6]
+echo row
+== @[8, 5, 6]
+row.setLen(1) | Keep the first element. Truncation removes the suffix from the logical sequence. Do not use an old index into that suffix.
+row.add [5, 6] | Append both integers. `add` accepts a group of compatible elements as well as one element.
+Use `setLen(0)` to clear a working sequence for another pass. Growing the length instead exposes new default-initialized slots. Do not infer the reserved capacity from the length.
+row.setLen(1) | row.setLen(4) | @[8, 3, 1, 0, 5, 6] | The fourth slot is initialized to zero before the two additional elements arrive.
+
+# Look up and group data
+@@ Separate absence from zero | Table, getOrDefault, hasKey, std/tables | 49
+import std/tables
+
+let stock = {"tea": 0}.toTable
+let key = "tea"
+echo stock.hasKey(key)
+echo stock.getOrDefault(key, 0)
+== true\n0
+{"tea": 0}.toTable | The colon pairs a key with a value. `toTable` builds a hash table from these pairs.
+stock.getOrDefault(key, 0) | Return the stored count or the supplied fallback. A lookup here does not insert a missing key.
+If zero means sold out, an absent key may need a different message. Use `hasKey` for presence. Read `stock[key]` directly only when a miss should raise `KeyError` or has been ruled out.
+let key = "tea" | let key = "milk" | false\n0 | The quantity display hides the distinction the first line exposes.
+
+@@ Append to a bucket | mgetOrPut, initTable, grouping | 57
+import std/tables
+
+var bins = initTable[char, seq[int]]()
+for n in [3, 4, 7]:
+  let k = if n mod 2 == 0: 'e' else: 'o'
+  bins.mgetOrPut(k, @[]).add n
+echo bins['o']
+== @[3, 7]
+initTable[char, seq[int]]() | Declare the key and value types even though no entries exist yet. A key will own a growable sequence of numbers.
+bins.mgetOrPut(k, @[]).add n | Install an empty sequence on the first visit. The returned `var` refers to the stored sequence, so the append reaches the table.
+Use the returned slot immediately. Retaining a reference while inserting other keys is risky because table growth can move entries. Copying into a local `var` would give a separate sequence.
+echo bins['o'] | echo bins['e'] | @[4] | The same loop creates a separate bucket for the even number.
+
+@@ Count repeated words | CountTable, toCountTable, frequency | 33
+import std/tables
+
+var hits = ["a", "b", "a"].toCountTable
+hits.inc("b", 2)
+echo hits["a"], " ", hits["b"]
+echo hits["c"]
+== 2 3\n0
+toCountTable | Each occurrence contributes one count. The initial counts are 2 for a and 1 for b.
+hits.inc("b", 2) | Add a weight to the current count. The second argument is an increment, not the new total.
+A missing key reads as zero in a count table. That convention fits a histogram. For records where absence is an error, a regular `Table` has a different lookup contract.
+hits.inc("b", 2) | hits.inc("c") | 2 1\n1 | The new key starts at zero and receives the default increment of one.
+
+@@ Preserve insertion order | OrderedTable, keys, values | 34
+import std/tables
+
+var prices = initOrderedTable[string, int]()
+prices["tea"] = 4
+prices["jam"] = 2
+prices["tea"] = 5
+for name, cost in prices:
+  echo name, " ", cost
+== tea 5\njam 2
+prices["tea"] = 5 | Assignment to an existing key replaces its value without moving it to the end.
+for name, cost in prices: | Pairs arrive in insertion order. Use `prices.keys` or `prices.values` to traverse just one side.
+Choose an ordered table when first appearance matters. Ordinary hash table iteration is not a presentation order. For alphabetical output, sort a copy of the keys explicitly.
+prices["tea"] = 5 | prices["fig"] = 5 | tea 4\njam 2\nfig 5 | A new key gets a new position. The original tea price survives.
+
+@@ Keep the first occurrence | HashSet, containsOrIncl, std/sets | 15
+import std/sets
+
+var seen = initHashSet[string]()
+for tag in ["x", "y", "x"]:
+  if not seen.containsOrIncl(tag):
+    echo tag
+== x\ny
+seen.containsOrIncl(tag) | This returns whether the tag was already present. If absent, the same operation inserts it.
+if not seen.containsOrIncl(tag): | Negate the old membership to emit a tag only on its first visit. Traversing the input preserves arrival order.
+The hash set only answers membership questions; no output depends on its traversal order. This takes storage proportional to the number of distinct tags.
+if not seen.containsOrIncl(tag): | if seen.containsOrIncl(tag): | x | The condition now identifies repeat visits. Three copies of a tag would produce two lines.
+
+@@ Remove and retrieve a key | Table.pop, take, key removal | 21
+import std/tables
+
+var pending = {7: "mail"}.toTable
+var job: string
+if pending.pop(7, job):
+  echo job
+else:
+  echo "missing"
+echo pending.len
+== mail\n0
+var job: string | Allocate a writable destination for the value. Read it in the success branch where the lookup has populated it.
+pending.pop(7, job) | On a hit the operation both fills the destination and deletes the key. Its boolean result tells the caller which path ran.
+Use this for a one-shot request. If processing can fail and must be retried, consider looking up first and deleting only after successful processing.
+if pending.pop(7, job): | if pending.pop(8, job): | missing\n1 | No matching key was consumed. The original request remains pending.
+
+# Transform and order data
+@@ Project each item | mapIt, it, std/sequtils | 71
+import std/sequtils
+
+let words = @["rim", "a", "port"]
+let widths = words.mapIt(it.len)
+echo widths
+== @[3, 1, 4]
+words.mapIt(it.len) | The template supplies `it` as the current string. The expression produces one integer for each input, in order.
+let widths = | The inferred result is a new `seq[int]`. No element of the source is replaced.
+Use `mapIt` for a short projection and `map` for an existing procedure. If you will immediately sum the lengths, a loop can accumulate the total without allocating a sequence of widths.
+let widths = words.mapIt(it.len) | let widths = words.mapIt(it.len > 2) | @[true, false, true] | A boolean projection reports one decision per word. It does not filter the words.
+
+@@ Keep matching elements | filterIt, keepItIf, predicates | 22
+import std/sequtils
+
+var scores = @[2, 5, 8, 5]
+let passing = scores.filterIt(it >= 5)
+scores.keepItIf(it < 5)
+echo passing, " / ", scores
+== @[5, 8, 5] / @[2]
+scores.filterIt(it >= 5) | Collect a separate sequence in the same order. Both occurrences of the boundary value survive.
+scores.keepItIf(it < 5) | Keep only failures in the original variable. The already computed passing sequence still holds its values.
+Use complementary conditions for a partition. These two operations each traverse the input. A single loop appending to one of two buffers is another option when you need both results.
+scores.keepItIf(it < 5) | scores.keepItIf(it <= 5) | @[5, 8, 5] / @[2, 5, 5] | Both tests include equality now. A score of five appears in both groups.
+
+@@ Start a running total | foldl, accumulator, empty input | 61
+import std/sequtils
+
+let costs = @[4, 7, 2]
+let left = costs.foldl(a - b, 20)
+echo left
+== 7
+foldl(a - b, 20) | Start the accumulator `a` at 20. Each next cost becomes `b`. Evaluate from the left: `((20 - 4) - 7) - 2`.
+let left = | Keep only the final accumulator. With an explicit starting value an empty sequence would return that value.
+Omitting the seed uses the first element as the initial accumulator and requires a nonempty input. Prefer a loop when a failed debit must stop processing early.
+let left = costs.foldl(a - b, 20) | let left = costs.foldl(a - b) | -5 | The first cost becomes the entire starting balance. Only 7 and 2 are then subtracted.
+
+@@ Break ties in a ranking | sort, cmp, comparator, std/algorithm | 66
+import std/algorithm
+
+type Row = tuple[name: string, pts: int]
+var rows: seq[Row] =
+  @[("Jo", 3), ("Bo", 3), ("Li", 5)]
+proc rank(a, b: Row): int =
+  result = cmp(b.pts, a.pts)
+  if result == 0:
+    result = cmp(a.name, b.name)
+rows.sort(rank)
+for r in rows: echo r.name
+== Li\nBo\nJo
+cmp(b.pts, a.pts) | Reverse the operands to put high scores first. `cmp` returns a comparison sign without subtracting scores and risking overflow.
+if result == 0: | Only equal scores require a name comparison. Here Bo comes before Jo despite arriving later.
+`sort` mutates the sequence. Use `sorted` for a separate copy. Keep the ordering consistent: comparing a record with itself must give zero.
+result = cmp(a.name, b.name) | result = cmp(b.name, a.name) | Li\nJo\nBo | Only the tied names change order; the primary ranking is untouched.
+
+@@ Locate a sorted interval | lowerBound, upperBound, binarySearch | 20
+import std/algorithm
+
+let xs = [2, 5, 5, 9]
+let key = 5
+let lo = xs.lowerBound(key)
+let hi = xs.upperBound(key)
+echo lo, " ", hi, " count=", hi - lo
+== 1 3 count=2
+xs.lowerBound(key) | Find the first position whose value is at least the key. An insertion position can equal the length; check before indexing.
+xs.upperBound(key) | Find the first position strictly greater. All equal items occupy the half-open interval from `lo` up to `hi`.
+Both searches need data ordered consistently with the comparisons. They find boundaries in logarithmic time on this array. Inserting into a sequence at the result can still require shifting the tail.
+let key = 5 | let key = 10 | 4 4 count=0 | Both positions are one past the final element. Their difference remains safe to use.
+
+@@ Ask whether any item fails | anyIt, allIt, short-circuiting | 4
+import std/sequtils
+
+let sizes: seq[int] = @[3, 0, 7]
+echo sizes.anyIt(it == 0)
+echo sizes.allIt(it > 0)
+== true\nfalse
+sizes.anyIt(it == 0) | Stop as soon as a zero is found. No sequence of intermediate booleans is needed.
+sizes.allIt(it > 0) | Stop on the first counterexample. Here the second size disproves the claim that all sizes are positive.
+If an empty batch should fail validation, check `sizes.len > 0` as a separate requirement. A universal check on its own finds no failing element in an empty batch.
+let sizes: seq[int] = @[3, 0, 7] | let sizes: seq[int] = @[] | false\ntrue | No zero exists, and no element violates positivity either.

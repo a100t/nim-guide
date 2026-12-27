@@ -1,0 +1,275 @@
+# Work with text
+@@ Split only once | split, strip, maxsplit, std/strutils | 47
+import std/strutils
+
+let line = " name = a=b "
+let parts = line.split('=', maxsplit = 1)
+if parts.len == 2:
+  echo parts[0].strip, ":", parts[1].strip
+else:
+  echo "expected a pair"
+== name:a=b
+maxsplit = 1 | Limit the number of cuts, not the number of fields. The second equals sign belongs to the value.
+parts[0].strip | Remove surrounding whitespace from this field. Interior whitespace survives, and the original line is unchanged.
+Check the field count before indexing. If an empty key is also invalid, check the trimmed key separately. For a run of spaces between words, use `splitWhitespace` instead.
+let parts = line.split('=', maxsplit = 1) | let parts = line.split('=') | expected a pair | Cutting at both signs produces three fields, so the shape check fails.
+
+@@ Locate the final delimiter | rfind, find, substr | 92
+import std/strutils
+
+let key = "book.section.title"
+let p = key.rfind('.')
+let leaf = if p < 0: key
+           else: key.substr(p + 1)
+echo leaf
+== title
+key.rfind('.') | Return the byte index of the last matching character. A negative result denotes a miss, not a usable index.
+key.substr(p + 1) | Start just after the delimiter and keep the rest. A trailing dot therefore gives an empty leaf.
+Choose the direction based on which side can contain another delimiter. Here the final component matters. A path extension has additional rules, so use the path library for filenames.
+let p = key.rfind('.') | let p = key.find('.') | section.title | Starting after the first dot preserves the remaining two components together.
+
+@@ Normalize a label | replace, toLowerAscii, startsWith | 42
+import std/strutils
+
+let raw = "Kit  A"
+let key = raw.toLowerAscii.replace(' ', '-')
+echo key, " ", key.startsWith("kit-")
+== kit--a true
+raw.toLowerAscii | Only ASCII letters change case. The call returns a string; `raw` retains its original spelling.
+replace(' ', '-') | Replace each literal space independently. No step here collapses repeated separators.
+This policy fits narrow ASCII identifiers. To collapse runs of whitespace, split into words and rejoin them. Decide separately how to handle non-ASCII letters and collisions between normalized keys.
+let key = raw.toLowerAscii.replace(' ', '-') | let key = raw.splitWhitespace.join("-") | Kit-A false | Splitting collapsed the spaces, but dropping the lowercasing step also broke the case-sensitive prefix test.
+
+@@ Format a report row | fmt, interpolation, std/strformat, padding | 12
+import std/strformat
+
+let id = 23
+let price = 7.5
+echo fmt"#{id:04}  {price:.2f}"
+== #0023  7.50
+{id:04} | Inside a format string the expression precedes the colon. A zero pad and a width of four give two leading zeroes here.
+{price:.2f} | Render a fixed-point number with two fractional digits. The numeric variable itself is unchanged.
+Width is a minimum, not a truncation limit. Double the braces to print literal braces. For a simple concatenation with no formatting policy, `&` and `$` may be enough.
+let id = 23 | let id = 12345 | #12345  7.50 | A wider identifier consumes five columns rather than losing its leading digit.
+
+@@ Distinguish bytes and runes | string, char, runeLen, UTF-8 | 42
+import std/unicode
+
+let word = "café"
+echo word.len, " bytes"
+echo word.runeLen, " runes"
+echo ord(word[^1])
+== 5 bytes\n4 runes\n169
+word.runeLen | Count Unicode code points in this UTF-8 text. The final precomposed letter occupies one code point but two bytes.
+ord(word[^1]) | String indexing yields a `char`, one byte. Decimal 169 here is the trailing byte of the encoded letter, not the letter's code point.
+Use byte offsets for protocols and ASCII delimiters. A random byte slice can cut a UTF-8 sequence. A user-perceived character can also contain several code points, so neither count measures display columns.
+let word = "café" | let word = "cafe" | 4 bytes\n4 runes\n101 | In the all-ASCII word the counts agree and the last byte identifies an entire letter.
+
+@@ Walk Unicode code points | Rune, runes, validateUtf8, toUTF8 | 41
+import std/unicode
+
+let text = "Aλ"
+if validateUtf8(text) == -1:
+  for r in text.runes:
+    echo int(r), " ", r.toUTF8.len
+else:
+  echo "bad encoding"
+== 65 1\n955 2
+validateUtf8(text) == -1 | Success is the sentinel minus one. A nonnegative result identifies a problem position for this library check.
+for r in text.runes: | Decode one rune per step. `int(r)` exposes its numeric value and `toUTF8` encodes it back into a byte string.
+This is a code-point walk. Combining marks have their own iterations. For byte-oriented transformations, keep the original bytes until you know which encoding the input uses.
+let text = "Aλ" | let text = "A\xFF" | bad encoding | The isolated byte FF cannot start a UTF-8 character. The loop never runs.
+
+# Parse external input
+@@ Require a complete integer | parseInt, ValueError, try expression | 44
+import std/strutils
+
+let field = " 42 "
+let shown = try:
+    $(parseInt(field.strip) + 1)
+  except ValueError:
+    "bad number"
+echo shown
+== 43
+parseInt(field.strip) | Trim the field before asking `strutils` to consume it as an integer. The addition happens before conversion back to text.
+except ValueError: | The handler supplies a string on failure. Both paths of the `try` expression have the same result type.
+Parsing an integer and checking a business range are separate steps. This sample assumes the increment fits. For unrestricted input check the upper bound before adding one.
+let field = " 42 " | let field = "42px" | bad number | A valid numeric prefix is insufficient when the remaining bytes are not part of the integer.
+
+@@ Measure a numeric prefix | std/parseutils, consumed length, cursor | 45
+import std/parseutils
+
+let field = "125ms"
+var n: int
+let used = parseInt(field, n)
+if used > 0:
+  echo n, " ", field[used .. ^1]
+else:
+  echo "no digits"
+== 125 ms
+parseInt(field, n) | The `parseutils` overload writes through `n` and returns how many bytes it consumed. An unrecognized prefix consumes zero.
+field[used .. ^1] | Slice off the suffix starting at the first unconsumed byte. Here the number ends just before the letter m.
+Check the suffix against allowed units and handle `ValueError` for an integer too large to fit. A positive length alone does not mean the complete input is valid.
+let field = "125ms" | let field = "ms125" | no digits | This parser starts at the current cursor. It does not search the rest of the string for a number.
+
+@@ Match an entire shape | scanf, std/strscans, pattern end | 37
+import std/strscans
+
+var w, h: int
+let text = "30x20px"
+if scanf(text, "$ix$i$.", w, h):
+  echo w, " by ", h
+else:
+  echo "bad dimensions"
+== bad dimensions
+"$ix$i$." | Each `$i` consumes an integer, the x is literal and `$.` asks for the end of the input. The trailing unit violates the last requirement.
+w, h | Captured values go into writable variables in order. Use them only after the entire match succeeds; earlier captures may already have been written on failure.
+This recognizes syntax, not positive dimensions. Validate sizes separately before allocating storage. If a unit belongs to the grammar, include that literal in the pattern.
+if scanf(text, "$ix$i$.", w, h): | if scanf(text, "$ix$i", w, h): | 30 by 20 | Removing the end test permits a successful prefix match, including one followed by unwanted text.
+
+@@ Parse a closed vocabulary | parseEnum, enum strings, fallback | 14
+import std/strutils
+
+type Mode = enum quiet, normal, loud
+let raw = "silent"
+let mode = parseEnum[Mode](raw, normal)
+echo mode
+== normal
+parseEnum[Mode] | The type argument identifies the target enumeration. Parsing turns external text into a value you can use in an exhaustive `case`.
+raw, normal | The second argument gives a default when the input is not recognized. The throwing overload without it would raise `ValueError` on this input.
+Use a fallback for a preference with a sensible default. If a typo must be reported, keep the throwing overload and explain the accepted spellings to the caller.
+let raw = "silent" | let raw = "quiet" | quiet | A recognized member takes precedence over the fallback.
+
+@@ Read a quoted row | CsvParser, readRow, std/parsecsv | 94
+import std/[parsecsv, streams]
+
+proc show(data: string) =
+  var p: CsvParser
+  p.open(newStringStream(data), "demo")
+  defer: p.close()
+  if p.readRow():
+    echo p.row.len, ": ", p.row[0]
+
+show("\"Li, Bo\",7")
+== 2: Li, Bo
+p.open(newStringStream(data), "demo") | Supply an in-memory input and a source name for diagnostics. Register cleanup after opening the parser.
+p.readRow() | A successful read fills `p.row` with decoded fields. The comma inside a quoted field is data. A false return signals no further row.
+Read the current row before advancing, and check its width before accessing expected columns. Handle `CsvError` when malformed quoting or inconsistent input needs a useful diagnostic.
+show("\"Li, Bo\",7") | show("Li, Bo,7") | 3: Li | Without quotes both commas separate fields, changing the width and the first field.
+
+@@ Inspect a JSON value | parseJson, JsonNode, getInt, std/json | 97
+import std/json
+
+let doc = parseJson("""{"qty":0}""")
+let value = doc{"qty"}
+if value != nil and value.kind == JInt:
+  echo value.getInt
+else:
+  echo "expected an integer"
+== 0
+doc{"qty"} | The brace accessor returns `nil` for a missing path. An explicit JSON null instead has a node with kind `JNull`.
+value.kind == JInt | Inspect the tag before extracting the payload. A defaulting getter alone can hide a wrong type behind a plausible zero.
+`parseJson` handles syntax and can raise `JsonParsingError`. Check the shape separately. Raw triple quotes let the JSON quotes appear without another layer of escaping.
+let doc = parseJson("""{"qty":0}""") | let doc = parseJson("""{"qty":"0"}""") | expected an integer | The replacement stores a string. Its spelling resembles a number but its JSON kind differs.
+
+# Handle missing data and errors
+@@ Return a possible index | Option, some, none, std/options | 25
+import std/options
+
+func locate(xs: openArray[int]; key: int):
+    Option[int] =
+  for i, x in xs:
+    if x == key: return some(i)
+  none(int)
+
+let pos = locate([4, 7], 4)
+if pos.isSome: echo pos.get
+else: echo "missing"
+== 0
+return some(i) | A successful search wraps the index. The first slot, zero, remains a perfectly ordinary hit.
+none(int) | No payload exists, so supply the element type explicitly. `get` without a fallback requires a present value.
+An option is useful when absence is normal and there is no explanation to carry. Use a case object when clients must distinguish several failure reasons.
+let pos = locate([4, 7], 4) | let pos = locate([4, 7], 5) | missing | Exhausting the loop reaches the empty option. The caller never attempts to unwrap it.
+
+@@ Transform only a present value | Option.map, get, isSome | 31
+import std/options
+
+func display(n: int): string = $n & "ms"
+let delay = some(0)
+let text = delay.map(display)
+echo text.get("unknown")
+== 0ms
+delay.map(display) | Apply the function to the contained integer only when present. The return type is now `Option[string]`.
+text.get("unknown") | Extract the string or return the explicit fallback. This is the point where the distinction between absence and a string is discarded.
+Keep absence visible through transformations. Choose the fallback where a display, report or caller actually requires a concrete value. A real zero should not take the missing path.
+let delay = some(0) | let delay = none(int) | unknown | No formatting call is needed. The empty option reaches the fallback.
+
+@@ Raise a domain error | raise, newException, CatchableError | 54
+type BadPort = object of CatchableError
+
+proc check(port: int) =
+  if port notin 1..65535:
+    raise newException(BadPort, "bad port")
+
+try:
+  check(0)
+  echo "accepted"
+except BadPort as err:
+  echo err.msg
+== bad port
+object of CatchableError | Give a recoverable failure its own type so a caller can catch this condition without also swallowing unrelated exceptions.
+raise newException(BadPort, "bad port") | Construct an exception reference and transfer control to a matching handler. The following success message is skipped.
+The rule here is an application policy for a remote port. Catch where a caller can act. Treat defects such as invalid indexing as programming errors to prevent, rather than routine input validation.
+check(0) | check(65535) | accepted | The inclusive upper bound is allowed. Execution continues after the call.
+
+@@ Add context and rethrow | except, rethrow, getCurrentExceptionMsg | 53
+import std/strutils
+
+proc quantity(s: string): int =
+  try:
+    result = parseInt(s)
+  except ValueError:
+    echo "column 2"
+    raise
+
+try:
+  echo quantity("?")
+except ValueError:
+  echo "skip row"
+== column 2\nskip row
+except ValueError: | The inner handler knows the column. It can report that context while leaving the decision about the row to its caller.
+raise | With no argument inside a handler, raise the current exception again. Its type still matches the outer handler.
+Returning a default from the inner handler would turn malformed data into a successful number. If you need the original message locally, bind `except ValueError as e` and read `e.msg`.
+raise | return 0 | column 2\n0 | The caller sees a normal integer. The outer handler no longer has a reason to skip the row.
+
+@@ Clean up on early exit | defer, finally, scope exit | 93
+proc visit(stop: bool) =
+  defer: echo "leave"
+  echo "enter"
+  if stop: return
+  defer: echo "flush"
+  echo "work"
+
+visit(false)
+== enter\nwork\nflush\nleave
+defer: echo "leave" | Schedule this action when execution reaches the declaration. It runs when the enclosing scope exits, including on an ordinary return.
+defer: echo "flush" | Actions registered in the same scope run in reverse order. The later action runs before the earlier one.
+Register cleanup directly after successful acquisition. Use `try` with `finally` when the protected extent needs to be explicit. Cleanup that can fail deserves its own error policy.
+visit(false) | visit(true) | enter\nleave | The early return occurs before the second registration. Only the first cleanup runs.
+
+@@ Check a procedure's error contract | raises pragma, effects, raises list | 11
+import std/strutils
+
+proc count(s: string): int {.raises: [].} =
+  try:
+    result = parseInt(s)
+  except ValueError:
+    result = -1
+
+echo count("eight")
+== -1
+{.raises: [].} | The compiler checks that no tracked exception escapes. Defects are outside this catchable-error contract.
+result = -1 | Translate the parse failure locally. This deliberately simple sentinel cannot distinguish malformed input from the valid integer minus one.
+Use a sentinel only when your domain reserves it. For an unrestricted integer result, `Option[int]` makes absence unambiguous. A caller that needs the cause may prefer an exception.
+echo count("eight") | echo count("-1") | -1 | Both inputs now display the same result for different reasons.
+! result = -1 | raise | unlisted exception | Rethrowing lets the tracked failure cross the boundary. Handle it here or change the declared contract.

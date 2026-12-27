@@ -1,0 +1,259 @@
+# Reuse code across types
+@@ Tie inputs to one type | generics, type parameter, inference | 16
+func choose[T](a, b: T; first: bool): T =
+  if first: a else: b
+
+echo choose("sun", "fog", false)
+echo choose(7, 9, true)
+== fog\n7
+choose[T] | Introduce a type parameter scoped to the definition. The two calls instantiate the same algorithm for different types.
+a, b: T | Both candidates and the result use the same chosen type. The boolean is independent of that type.
+Use one parameter to express a relationship between inputs and output. If the inputs need unrelated types, declare separate parameters and decide how the return type is determined.
+echo choose(7, 9, true) | echo choose[int](7, 9, false) | fog\n9 | The explicit type is the one already inferred. The changed boolean selects the other value.
+! echo choose(7, 9, true) | echo choose(7, "9", true) | type mismatch | An integer and a string cannot supply a common `T` for this call. A constant condition does not bypass argument checking.
+
+@@ Restrict a numeric operation | SomeNumber, type class, constraint | 77
+func twice[T: SomeNumber](x: T): T =
+  x + x
+
+echo twice(3)
+echo twice(1.25)
+== 6\n2.5
+T: SomeNumber | Constrain the type parameter to the built-in numeric family. The integer and floating-point calls each keep their own type.
+x + x | Addition is resolved for the concrete input type. Neither the constraint nor generic syntax makes fixed-width arithmetic unbounded.
+Choose a built-in type class when the domain is numeric. For a custom type that merely supports a required operation, an operation-based constraint can be a better fit.
+echo twice(3) | echo twice(3.0) | 6.0\n2.5 | Changing the literal changes the specialization. The first result now formats as a float.
+! echo twice(3) | echo twice("3") | type mismatch | Numeric-looking text is still a string. Convert and validate it before calling the numeric operation.
+
+@@ Pass a type as an argument | typedesc, default, typeof | 19
+func blank[T](kind: typedesc[T]; n: int):
+    seq[T] =
+  newSeq[T](n)
+
+let cells = blank(bool, 3)
+echo cells
+== @[false, false, false]
+kind: typedesc[T] | The argument is a type, not an instance. Passing `bool` tells the compiler which element type to substitute for `T`.
+newSeq[T](n) | The type is known at compile time while the length can come from runtime input. Each slot starts at the element type's default value.
+Use a type argument when ordinary inputs give no clue to the result type. `default(T)` supplies one default value; `typeof(expr)` names an expression's type.
+let cells = blank(bool, 3) | let cells = blank(int, 3) | @[0, 0, 0] | Changing the type changes both the result type and its initialization.
+
+@@ Make a size part of the type | static[int], array length | 79
+func fill[N: static[int]](x: int):
+    array[N, int] =
+  for i in 0 ..< N: result[i] = x
+
+let row = fill[3](7)
+echo row
+== [7, 7, 7]
+N: static[int] | Specialize using an integer known at compile time. `N` is a value parameter that can appear inside the result type.
+array[N, int] | The result contains exactly `N` integer slots indexed from zero. The loop fills the implicit result directly.
+Use static lengths for a small family of fixed shapes. A runtime length belongs in a sequence, and generating many different static sizes can increase code size.
+let row = fill[3](7) | let row = fill[0](7) | [] | A zero-length array is a different type. The half-open loop has no iterations.
+
+@@ Require an operation | concept, is, structural constraint | 74
+type Sized = concept x
+  x.len is int
+
+func empty[T: Sized](x: T): bool =
+  x.len == 0
+
+echo empty(""), " ", empty(@[1])
+== true false
+concept x | Describe operations that must type-check for a candidate. The concept body is checked during compilation, not run on an element.
+x.len is int | Require an integer length. Strings and sequences both expose that operation without sharing an object hierarchy.
+Use a concept when the contract spans unrelated types. Checking a signature cannot prove semantic requirements such as the cost of obtaining a length or what it counts.
+echo empty(""), " ", empty(@[1]) | echo empty(" "), " ", empty(@[1]) | false false | A space has length one. Structural emptiness does not mean blank text.
+
+@@ Specialize a branch | when, compile-time selection, type test | 82
+func units[T](x: T): string =
+  when T is string:
+    $x.len & " bytes"
+  else:
+    $x & " units"
+
+echo units("123")
+== 3 bytes
+when T is string: | Test the type while instantiating the routine. Only the selected branch has to type-check for that concrete type.
+$x.len | This expression is meaningful for a string. Instantiating the other branch for an integer does not require an integer length operation.
+Use `when` for compile-time facts. Use `if` for runtime data, where both sides must type-check. Distinct operations may be clearer as overloads than as many special cases.
+echo units("123") | echo units(123) | 123 units | Removing the quotes selects the other specialization. It formats the number rather than counting bytes.
+
+# Run code at compile time
+@@ Precompute a lookup | const evaluation, static block, doAssert | 76
+func square(n: int): int = n * n
+
+const side = 5
+const area = square(side)
+static:
+  doAssert area > 0
+echo area
+== 25
+const area = square(side) | The compiler evaluates this ordinary function for a constant initializer. The same function can also run with runtime inputs.
+static: | Execute the indented block while compiling. A failing assertion here prevents the program from being built.
+Precompute stable data when the initializer is supported by Nim's compile-time evaluator. Functions that depend on live input belong in runtime code.
+const side = 5 | const side = 4 | 16 | Both the precomputed value and the assertion are evaluated with the new input.
+! const side = 5 | const side = 0 | area > 0 | The static assertion fails during compilation, before `echo` can run.
+
+@@ Evaluate an expression once | template, hygiene, double evaluation | 83
+template twice(x: int): int =
+  block:
+    let saved = x
+    saved + saved
+
+var calls = 0
+proc tick(): int =
+  inc calls
+  calls
+echo twice(tick())
+echo calls
+== 2\n1
+template twice(x: int): int = | A template expands syntax at the call site. A type annotation checks the input but does not make it a previously evaluated procedure argument.
+let saved = x | Introduce a hygienic local to evaluate the supplied expression once. Reusing that local only rereads an integer.
+Prefer an ordinary procedure for a simple operation on values. A template is useful when expansion must control whether, where or how many times an expression runs.
+saved + saved | saved + x | 3\n2 | The second occurrence substitutes another call to `tick`. The addition now combines 1 and 2.
+
+@@ Wrap a block of statements | untyped, block argument | 70
+template logged(body: untyped) =
+  block:
+    echo "start"
+    defer: echo "end"
+    body
+
+logged:
+  echo "work"
+== start\nwork\nend
+body: untyped | Accept syntax before ordinary type checking of the argument. The statements are checked in the expanded program.
+defer: echo "end" | Register cleanup inside the block introduced by the template. The caller's statements execute before that scope ends.
+An untyped argument is not a stored callback. The template can omit it, insert it once or expand it repeatedly. Document control flow and evaluation count for callers.
+body | for i in 1..2: body | start\nwork\nwork\nend | The loop repeats the supplied statements. The single cleanup belongs to the surrounding block.
+
+@@ Probe an expression | compiles, when compiles, declared | 78
+template showSize(x: typed) =
+  when compiles(x.len):
+    echo x.len
+  else:
+    echo "no length"
+
+showSize(42)
+== no length
+when compiles(x.len): | Ask whether the expression type-checks in this context. A failed probe picks the alternative without producing an ordinary compilation error.
+echo x.len | Only the selected expansion runs. The probe itself does not evaluate `x` at runtime.
+Use `declared(name)` to test name availability. `compiles` checks a particular expression, which can fail for reasons other than a missing name. Neither check proves a runtime index is safe.
+showSize(42) | showSize("42") | 2 | A string provides `len`. The expansion now prints its byte count.
+
+@@ Inspect a syntax tree | macro, NimNode, nnkInfix, std/macros | 80
+import std/macros
+
+macro operatorName(x: untyped): untyped =
+  x.expectKind(nnkInfix)
+  result = newLit(x[0].strVal)
+
+echo operatorName(2 + 3)
+== +
+x.expectKind(nnkInfix) | Require an infix expression at expansion time. Check the shape before relying on the positions of child nodes.
+newLit(x[0].strVal) | Child zero names the operator. Build a string-literal node for that name and return it as the replacement syntax.
+The operands never run in this example. Use macros when inspecting or constructing syntax is the task. A template can substitute a known shape with less machinery.
+echo operatorName(2 + 3) | echo operatorName(2 * 3) | * | The macro sees a different operator node. Neither call computes an arithmetic result.
+
+@@ Select a build setting | defined, booldefine, pragmas | 85
+const verbose {.booldefine.} = false
+
+when verbose:
+  echo "trace enabled"
+else:
+  echo "quiet"
+== quiet
+{.booldefine.} | Supply a boolean constant whose default can be overridden with `-d:verbose=true` when compiling.
+when verbose: | Only the selected code enters this build. Changing the running program's arguments cannot select the other branch.
+Use `defined(symbol)` when only the presence of a compiler symbol matters. A typed define lets a project state a default value next to the code that consumes it.
+const verbose {.booldefine.} = false | const verbose {.booldefine.} = true | trace enabled | Without an override the changed default now includes the tracing branch.
+
+# Organize and test modules
+@@ Export a small API | import, export marker, isMainModule | 86
+-- labels.nim
+func tag*(s: string): string = "#" & s
+when isMainModule:
+  echo tag("demo")
+-- main.nim
+import labels
+echo tag("book")
+== #book
+tag* | The star exports the procedure from `labels.nim`. A local helper without a star remains private to the module.
+when isMainModule: | The demo runs only when compiling `labels.nim` as the entry point. Importing it from `main.nim` provides the procedure without the demo output.
+Save the two files together and run `main.nim`. Unguarded module-level statements can execute during import, so keep demonstrations and command-line parsing behind the main-module test.
+echo tag("book") | echo labels.tag("code") | #code | Module qualification makes the source of the call explicit. The library demo still stays silent.
+! func tag*(s: string): string = "#" & s | func tag(s: string): string = "#" & s | undeclared identifier | Importing a module does not expose a private name. Put the export star on the declaration.
+
+@@ Control visible names | from import, as, qualified call | 43
+from std/strutils import strip
+import std/parseutils as scan
+
+let text = strip(" 7kg ")
+var n: int
+echo scan.parseInt(text, n), " ", n
+== 1 7
+from std/strutils import strip | Bring only `strip` into unqualified use from this import. The module also has an integer parser with a different interface.
+scan.parseInt(text, n) | Use the module alias to identify the prefix parser. It returns the length and writes the numeric result into `n`.
+Qualify a call when several imports provide similar names. A short alias can also make it clear which module owns a type or routine in a long expression.
+let text = strip(" 7kg ") | let text = strip(" 17kg ") | 2 17 | The parser consumes two digits and leaves the unit untouched.
+
+@@ Hide writable fields | private fields, accessor, module boundary | 9
+-- meters.nim
+type Meter* = object
+  ticks: int
+proc step*(m: var Meter) = inc m.ticks
+func count*(m: Meter): int = m.ticks
+-- main.nim
+import meters
+var m: Meter
+m.step()
+echo m.count
+== 1
+type Meter* = object | Export the type, leaving `ticks` private. Code in another module can still declare a default meter with zero ticks.
+echo m.count | Dot syntax calls the exported getter. It returns an integer value, so the caller gets no writable access to the hidden field.
+Privacy in Nim is scoped to the module. Place operations that maintain an invariant beside the private representation. Account for default construction when designing that invariant.
+m.step() | for i in 1..3: m.step() | 3 | All three updates go through the public operation.
+! echo m.count | echo m.ticks | undeclared field | The field has no export star. Call the public accessor instead of reaching inside the record.
+
+@@ Re-export a dependency | export, facade, module import | 85
+-- measurements.nim
+import std/options
+export options
+
+func reading*(): Option[int] = some(8)
+-- main.nim
+import measurements
+echo reading().get(0)
+== 8
+export options | Make the imported module's public names available to users of `measurements`. Here that includes the procedures for inspecting options.
+reading().get(0) | A single import now suffices to obtain the reading and use the fallback overload on the returned option.
+Re-export when the dependency is intentionally part of your public vocabulary. Otherwise have clients import that dependency directly, keeping unrelated names out of the interface.
+func reading*(): Option[int] = some(8) | func reading*(): Option[int] = none(int) | 0 | The caller already has the empty path covered; the public result type stays the same.
+
+@@ Check runnable documentation | runnableExamples, doc comment, doctest | 90
+func double*(x: int): int =
+  ## Return twice the input.
+  runnableExamples:
+    doAssert double(3) == 6
+  x * 2
+
+echo double(4)
+== 8
+## Return twice the input. | Double hash marks documentation attached to the exported declaration. The example is close to the contract it illustrates.
+runnableExamples: | `nim doc` can build and run this documentation example. A normal call to `double` does not execute the example block.
+An ordinary program run exercises the call at the bottom. Run the documentation command separately to check the embedded example. Keep private implementation tests outside the public example.
+echo double(4) | echo double(-2) | -4 | The runtime argument changed; the documented check still describes the same public function.
+
+@@ Test boundary cases | doAssert, assertions, test table | 79
+func capped(x: int): int = min(x, 5)
+
+for (input, expected) in
+    [(4, 4), (5, 5), (6, 5)]:
+  doAssert capped(input) == expected
+  echo "ok ", input
+== ok 4\nok 5\nok 6
+for (input, expected) in | The parentheses destructure each tuple value. A two-name loop without those parentheses would instead request index and item.
+doAssert capped(input) == expected | A failed check stops this run before the corresponding success message. `doAssert` stays active even when ordinary `assert` checks are disabled.
+Test both sides of a boundary and the boundary itself. Assertions express programmer expectations; validate external input through normal branches or recoverable errors.
+[(4, 4), (5, 5), (6, 5)]: | [(-2, -2), (5, 5), (6, 5)]: | ok -2\nok 5\nok 6 | The new case makes clear that this is only an upper cap. Negative values pass through.

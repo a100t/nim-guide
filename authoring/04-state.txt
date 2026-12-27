@@ -1,0 +1,273 @@
+# Control sharing and lifetime
+@@ Share an object by identity | ref object, nil, ORC | 13
+type Counter = ref object
+  n: int
+
+let a = Counter(n: 3)
+let b = a
+inc b.n
+echo a.n, " ", b.n, " ", a == b
+== 4 4 true
+ref object | The constructor produces a managed reference to an object. A default `Counter` variable would instead contain `nil` until initialized.
+let b = a | Copy the reference. Both names reach one counter. `let` prevents rebinding the handle but permits this field update.
+Choose a reference when identity matters. Nim's default ORC memory manager tracks managed references and can collect cycles. It does not turn shared updates into synchronized operations.
+let b = a | let b = Counter(n: a.n) | 3 4 false | The constructor creates another counter with the same initial count. The default reference comparison distinguishes their identities.
+
+@@ Find sharing inside a copy | nested references, shallow copy, aliasing | 23
+type Note = ref object
+  text: string
+
+let notes = @[Note(text: "ink")]
+var saved = notes
+saved[0].text = "pen"
+echo notes[0].text, " ", saved[0].text
+== pen pen
+var saved = notes | The two sequences have independent slots. Each slot initially holds a reference to the same note.
+saved[0].text = "pen" | Follow the reference, then replace the string in the shared object. Both paths see the new spelling.
+For a snapshot, decide which parts of the graph must be independent. A sequence of value objects with only value fields would already have that property.
+saved[0].text = "pen" | saved[0] = Note(text: "pen") | ink pen | Replacing the slot redirects just one reference. No field of the original note changes.
+
+@@ Return a writable slot | var return, lvalue, borrow | 26
+type Pair = array[2, int]
+proc larger(p: var Pair): var int =
+  if p[0] >= p[1]: return p[0]
+  return p[1]
+
+var scores = [5, 5]
+larger(scores) += 1
+echo scores
+== [6, 5]
+): var int | A `var` result permits assignment through the call. Here the returned location belongs to the first parameter, which the caller owns.
+larger(scores) += 1 | Update that location directly. Assigning the returned integer to a separate local `var` first would copy its current value.
+Keep the storage live and stable throughout a borrow. Returning a reference to a local variable would outlive the variable. For a replaceable container, a checked index may be easier to reason about.
+if p[0] >= p[1]: return p[0] | if p[0] > p[1]: return p[0] | [5, 6] | Only the tie policy changes. Equality now falls through to slot one.
+
+@@ Expose a read-only field | lent, read-only borrow, field access | 57
+type Entry = object
+  name: string
+
+proc label(e: Entry): lent string =
+  e.name
+
+var row = Entry(name: "oak")
+let old = row.label
+row.name = "elm"
+echo old, " ", row.label
+== oak elm
+lent string | The accessor offers read-only access to storage tied to the input. It need not create a new owned string for an immediate read.
+let old = row.label | This ordinary binding materializes a string value. The later assignment to the field cannot change the saved spelling.
+Use a borrowed return for inspecting part of an existing object. It cannot safely refer to a new local temporary. Choose a value result for data built inside the procedure.
+echo old, " ", row.label | echo old, " ", row.label.len | oak 3 | The length query consumes the current field immediately. The saved value is still independent.
+
+@@ Hand a buffer to a sink | sink, move, last use | 60
+proc frame(s: sink string): string =
+  result = s
+  result.add '!'
+
+var name = "Ada"
+let sent = frame(name)
+echo sent, " ", name.len
+== Ada! 3
+s: sink string | The callee can take ownership of a value. Passing an ordinary binding with later uses requires preserving its value, potentially by copying.
+let sent = frame(name) | `name` is read again below. The call must therefore leave its three characters observable to the caller.
+Last uses can be moved automatically. Write `move` explicitly only when giving up the old value is intentional. The moved-from built-in string in this example becomes empty; custom types can define their own hooks.
+let sent = frame(name) | let sent = frame(move(name)) | Ada! 0 | The explicit transfer leaves the caller's string empty before its length is read.
+
+@@ Observe scope destruction | =destroy, destructors, block | 53
+type Mark = object
+  id: int
+
+proc `=destroy`(m: Mark) =
+  echo "leave ", m.id
+
+block:
+  let first = Mark(id: 1)
+  let last = Mark(id: 2)
+  echo first.id + last.id
+echo "done"
+== 3\nleave 2\nleave 1\ndone
+proc `=destroy`(m: Mark) = | Define a destruction hook before using the type. The parameter borrows the value being destroyed. This marker contains only an integer.
+block: | The block bounds the lifetimes of the two locals. They leave in reverse construction order before the final message.
+The output traces scope exit. A real resource wrapper also needs a clear policy for copying and transfer, and a hook that safely handles empty or moved-from state. For one local cleanup, `defer` is simpler.
+let last = Mark(id: 2) | let last = Mark(id: 8) | 9\nleave 8\nleave 1\ndone | The changed id appears in the sum and again at destruction, still before the first marker.
+
+# Stream and schedule items
+@@ Yield values on demand | iterator, yield, countup | 33
+iterator steps(limit: int): int =
+  var n = 1
+  while n <= limit:
+    yield n
+    n *= 2
+
+for x in steps(10):
+  echo x
+  if x >= 4: break
+== 1\n2\n4
+yield n | Supply one value to the loop body. If the loop continues, execution proceeds with the multiplication below the yield.
+if x >= 4: break | The consumer can stop before the iterator reaches its own limit. No result sequence needs to be built.
+This is an inline iterator. Use it for a direct `for` traversal. For arbitrary integer bounds guard the doubling against overflow; the small fixed limit here keeps every step representable.
+if x >= 4: break | if x >= 8: break | 1\n2\n4\n8 | The consumer requests one more value before stopping.
+
+@@ Yield positions with values | tuple iterator, enumerate, countdown | 4
+iterator gaps(xs: openArray[int]):
+    tuple[pos, width: int] =
+  for i in 1 ..< xs.len:
+    yield (i, xs[i] - xs[i - 1])
+
+for i, gap in gaps([2, 5, 4]):
+  echo i, ":", gap
+== 1:3\n2:-1
+1 ..< xs.len | Begin at the second element so `i - 1` is always valid. With fewer than two values the loop has no iterations.
+yield (i, xs[i] - xs[i - 1]) | Each tuple carries the right endpoint and a signed difference. The consumer unpacks both directly.
+Emit positions when a downstream operation needs to locate a change. Taking absolute values here would discard the direction and make a later drop detector impossible.
+for i, gap in gaps([2, 5, 4]): | for i, gap in gaps([2, 5, 5]): | 1:3\n2:0 | Equal adjacent values still form a pair, so the iterator emits a zero gap.
+
+@@ Resume a saved iterator | closure iterator, finished, resume | 68
+iterator tickets(): int {.closure.} =
+  yield 0
+  yield 7
+
+var next = tickets
+for turn in 1..3:
+  let x = next()
+  if finished(next): echo "end"
+  else: echo x
+== 0\n7\nend
+var next = tickets | Keep a stateful iterator instance. Calling that instance advances it to the next yield instead of starting a new traversal.
+if finished(next): echo "end" | Check after the call. The call that runs past the last yield returns a default value, which is not another item.
+This iterator genuinely yields zero. Comparing the returned integer with zero cannot distinguish the first yield from exhaustion. A `for` loop is simpler when no manual stepping is required.
+for turn in 1..3: | for turn in 1..2: | 0\n7 | Two calls obtain both values but never perform the extra call that discovers the end.
+
+@@ Drain a queue in order | Deque, popFirst, addLast, std/deques | 21
+import std/deques
+
+var todo = initDeque[string]()
+todo.addLast "wash"
+todo.addLast "dry"
+while todo.len > 0:
+  echo todo.popFirst()
+== wash\ndry
+todo.addLast "dry" | Insert at the tail. The first request stays at the front.
+todo.popFirst() | Remove and return the head. The length check rules out popping an empty queue.
+A deque supports efficient operations at both ends. Removing index zero of a sequence repeatedly would shift the remaining elements. Use `peekFirst` to inspect without consuming.
+todo.addLast "dry" | todo.addFirst "dry" | dry\nwash | A front insertion jumps ahead of the older request.
+
+@@ Stop a nested search | named block, break label, nested loops | 49
+let grid = [[2, 7], [7, 4]]
+block search:
+  for y, row in grid:
+    for x, v in row:
+      if v == 7:
+        echo y, ",", x
+        break search
+  echo "not found"
+== 0,1
+block search: | A named scope gives both loops a single destination just after the fallback message.
+break search | Leave the entire scope on the first match. An unqualified `break` would exit only the inner loop.
+A named block keeps a short search local. For a reusable lookup return an optional coordinate from a procedure; the early return then expresses the same control flow.
+break search | break | 0,1\n1,0\nnot found | The next row is still visited and the unconditional fallback runs, even though matches were found.
+
+@@ Pull the smallest priority | HeapQueue, push, std/heapqueue | 34
+import std/heapqueue
+
+var q = initHeapQueue[(int, string)]()
+q.push (2, "send")
+q.push (1, "zip")
+q.push (1, "log")
+while q.len > 0:
+  echo q.pop()[1]
+== log\nzip\nsend
+initHeapQueue[(int, string)]() | The ordering key is a tuple. Compare the integer first, then compare names for equal priorities.
+q.pop()[1] | Remove the smallest tuple and display its second field. Only the head is guaranteed minimal; the internal array is not fully sorted.
+Push and pop take logarithmic time. If ties must follow arrival order, add an increasing sequence number before the name instead of using alphabetical order.
+q.push (1, "log") | q.push (3, "log") | zip\nsend\nlog | The new priority moves log to the end regardless of its spelling.
+
+# Pass behavior to code
+@@ Accept a predicate | proc type, callback, predicate | 36
+proc countIf(xs: openArray[int];
+    keep: proc(x: int): bool): int =
+  for x in xs:
+    if keep(x): inc result
+
+func even(x: int): bool = x mod 2 == 0
+echo countIf([1, 2, 4], even)
+== 2
+keep: proc(x: int): bool | The parameter describes a callable with one integer input and a boolean output. The loop owns the traversal policy.
+countIf([1, 2, 4], even) | Pass `even` itself. Adding parentheses would attempt a call at the argument site instead.
+Use a named function for a rule that has independent meaning. A callback parameter permits the same traversal to test many different properties without copying the loop.
+func even(x: int): bool = x mod 2 == 0 | func even(x: int): bool = x mod 2 != 0 | 1 | Negating the test selects only 1. The old function name now lies about its behavior.
+
+@@ Keep state between calls | closure, capture, environment | 63
+proc counter(start: int): proc(): int =
+  var n = start
+  result = proc(): int =
+    inc n
+    n
+
+let a = counter(10)
+let b = counter(10)
+echo a()
+echo b()
+echo a()
+== 11\n11\n12
+result = proc(): int = | Return a procedure value. Its environment holds the captured variable `n` beyond the execution of `counter`.
+let b = counter(10) | A second factory call creates a separate environment. Calling `a` twice updates only the first counter.
+Capturing a variable keeps state alive. Copying a closure value can share that state, so use another factory call when two independent histories are required.
+let b = counter(10) | let b = a | 11\n12\n13 | Both names now call into one environment. The middle call advances the first counter too.
+
+@@ Freeze each loop value | capture scope, std/sugar, capture | 68
+import std/sugar
+
+var jobs: seq[proc(): int]
+var n = 1
+while n <= 3:
+  capture n:
+    jobs.add(proc(): int = n)
+  inc n
+for job in jobs: echo job()
+== 1\n2\n3
+capture n: | Create a fresh binding for the current value. Each nested procedure closes over its own integer.
+jobs.add(proc(): int = n) | Store a callback without running it. All calls happen after the loop has finished.
+Capturing the same outer variable repeatedly can make every deferred action see its final value. With a reference-valued input, a fresh binding still shares the referenced object.
+capture n: | block: | 4\n4\n4 | A plain block creates no copy of `n`. Every job reads the same outer variable after the last increment.
+
+@@ Pass a trailing code block | do notation, anonymous proc | 81
+proc repeatTwice(action: proc(i: int)) =
+  for i in 1..2: action(i)
+
+repeatTwice() do (i: int):
+  echo "pass ", i
+== pass 1\npass 2
+action: proc(i: int) | The action accepts an integer and returns no value. This procedure chooses how many times to invoke it.
+do (i: int): | The trailing block supplies an anonymous procedure argument. The body gets an ordinary parameter with the index supplied by the caller.
+Read a `do` block as a callable being passed into an API. Whether it runs immediately, repeatedly or later depends on the receiving procedure.
+for i in 1..2: action(i) | for i in countdown(2, 1): action(i) | pass 2\npass 1 | Traversal order belongs to the caller of the callback. Its printed text needs no change.
+
+@@ Write a short transformation | =>, lambda, map | 31
+import std/[sugar, sequtils]
+
+let tax = 3
+let totals = @[10, 20].map(x => x + tax)
+echo totals
+== @[13, 23]
+x => x + tax | `std/sugar` expands the arrow into a procedure. The input sequence supplies the missing parameter type here.
+.map( | Call the transformation once per item and collect the results. In contrast to `mapIt`, the lambda names its own parameter.
+Use an arrow for a small local rule. A long transformation with branches or an important contract usually reads better as a named procedure with explicit types.
+let tax = 3 | let tax = -2 | @[8, 18] | Both calls read the same adjustment. The lambda now applies a discount.
+
+@@ Dispatch on runtime type | method, inheritance, RootObj, base pragma | 17
+type
+  Item = ref object of RootObj
+  Book = ref object of Item
+
+method kind(x: Item): string {.base.} =
+  "item"
+method kind(x: Book): string = "book"
+
+let entry: Item = Book()
+echo entry.kind()
+== book
+{.base.} | Mark the base implementation of a dynamically dispatched method. The derived implementation specializes the receiver.
+let entry: Item = Book() | The static type is `Item`, but the referenced object is a `Book`. Method dispatch can observe the runtime type.
+Ordinary overloaded `proc` calls use static types. Choose methods for an extensible hierarchy. A closed list of shapes often fits an exhaustive case object with no inheritance.
+let entry: Item = Book() | let entry: Item = Item() | item | No more specific implementation applies, so dispatch reaches the base body.

@@ -1,0 +1,335 @@
+@@ Count partially filled crates | 2
+Return the crates needed for n items. Each crate holds six. Assume n is nonnegative, including zero.
+func crates(n: int): int =
+--
+  if n == 0: 0 else: 1 + (n - 1) div 6
+--
+  n div 6
+==
+crates(0) | 0
+crates(1) | 1 | miss
+crates(6) | 1
+crates(7) | 2 | miss
+Reserve one crate for the first item, then count the complete groups of six among the remaining items. The zero case needs no reservation.
+Counting only full crates loses every partial crate. Exact multiples hide the mistake.
+
+@@ Sum only valid readings | 10
+Sum the nonnegative entries, stopping at the first minus one. Ignore other negatives. Assume the total fits in an int.
+func total(xs: openArray[int]): int =
+--
+  for x in xs:
+    if x == -1: break
+    if x >= 0: result += x
+--
+  for x in xs:
+    if x >= 0: result += x
+==
+total([]) | 0
+total([2, -2, 3]) | 5
+total([2, -1, 3]) | 2 | miss
+total([-1, 8]) | 0 | miss
+Handle the sentinel before applying the general filter. The implicit integer result starts at zero.
+Treating minus one as just another invalid reading allows later entries into the sum.
+
+@@ Require every permission | 15
+Editing requires both seeing and changing. Extra rights are allowed. Return whether the request is permitted.
+type Right = enum see, change, share
+func canEdit(r: set[Right]): bool =
+--
+  {see, change} <= r
+--
+  {see, change} == r
+==
+canEdit({}) | false
+canEdit({see}) | false
+canEdit({see, change}) | true
+canEdit({see, change, share}) | true | miss
+The required set must be a subset of the supplied rights. Order is irrelevant.
+Equality rejects a caller who has all required rights plus one more.
+
+@@ Drop just the first match | 21
+Return a copy without the first target, preserving order. Leave an absent target alone.
+func drop(xs: seq[int]; n: int): seq[int] =
+--
+  result = xs
+  let i = result.find(n)
+  if i >= 0: result.delete(i)
+--
+  for x in xs:
+    if x != n: result.add x
+==
+drop(@[], 1) | newSeq[int]()
+drop(@[2, 1, 2], 2) | @[1, 2] | miss
+drop(@[4, 7, 1], 7) | @[4, 1]
+drop(@[1, 2], 3) | @[1, 2]
+Search once in the copied value. Guard the miss sentinel before deleting a single slot.
+A filter has no memory of the first removal and drops every match.
+
+@@ Keep tags in arrival order | 29
+Return each distinct string once in order of first appearance. Case matters. The empty string is a valid tag.
+import std/sets
+proc unique(xs: seq[string]): seq[string] =
+--
+  var seen = initHashSet[string]()
+  for x in xs:
+    if not seen.containsOrIncl(x):
+      result.add x
+--
+  for x in xs:
+    if result.len == 0 or result[^1] != x:
+      result.add x
+==
+unique(@[]) | newSeq[string]()
+unique(@["a", "a"]) | @["a"]
+unique(@["b", "a", "b"]) | @["b", "a"] | miss
+unique(@["", "X", "x"]) | @["", "X", "x"]
+Record the entire history in the set. The result sequence follows input order because the loop visits the source.
+Comparing against the previous output catches adjacent repeats but loses the history of earlier tags.
+
+@@ Count a sorted run | 35
+Count occurrences of k in an ascending array, allowing duplicates. Do not traverse the whole run.
+import std/algorithm
+func countKey(xs: openArray[int];
+              k: int): int =
+--
+  xs.upperBound(k) - xs.lowerBound(k)
+--
+  int(xs.binarySearch(k) >= 0)
+==
+countKey([], 3) | 0
+countKey([1, 3], 2) | 0
+countKey([2, 3], 3) | 1
+countKey([3, 3, 3, 4], 3) | 3 | miss
+Subtract the first valid insertion position from the position after all equal keys. No indexing is needed.
+Converting a successful search to one bit answers presence, not multiplicity.
+
+@@ Take a setting's value | 37
+Return everything after the first equals sign with surrounding spaces removed. If the sign is absent, return an empty string.
+import std/strutils
+func value(line: string): string =
+--
+  let pair = line.split('=', maxsplit = 1)
+  if pair.len == 2: result = pair[1].strip
+--
+  let pair = line.split('=')
+  if pair.len >= 2: result = pair[1].strip
+==
+value("a= b ") | "b"
+value("a=b=c") | "b=c" | miss
+value("x") | ""
+value("a=") | ""
+Limit the number of cuts to one. A missing second field leaves the default string result empty.
+Unrestricted splitting produces three fields for the second call, but the code keeps only the middle field.
+
+@@ Accept only whole dimensions | 45
+Recognize two positive integers separated by a lowercase x. Require the entire input to match. Assume the integers fit.
+import std/strscans
+proc valid(s: string): bool =
+--
+  var a, b: int
+  scanf(s, "$ix$i$.", a, b) and
+    a > 0 and b > 0
+--
+  var a, b: int
+  scanf(s, "$ix$i", a, b) and
+    a > 0 and b > 0
+==
+valid("4x9") | true
+valid("0x2") | false
+valid("4x9px") | false | miss
+valid("4") | false
+Check complete consumption in the pattern. Only a successful match permits both comparisons to run.
+Without the end marker, a valid prefix masks an unsupported suffix.
+
+@@ Keep zero and reject bad input | 49
+Parse a nonnegative integer with strutils.parseInt. Return an empty option on invalid text or a negative result.
+import std/[strutils, options]
+proc amount(s: string): Option[int] =
+--
+  try:
+    let n = parseInt(s)
+    if n >= 0: return some(n)
+  except ValueError: discard
+  none(int)
+--
+  try:
+    let n = parseInt(s)
+    if n > 0: return some(n)
+  except ValueError: discard
+  none(int)
+==
+amount("7") | some(7)
+amount("0") | some(0) | miss
+amount("-1") | none(int)
+amount("?") | none(int)
+The exception handler and the negative branch converge on absence. Zero takes the successful return path.
+A strict positive check discards a legitimate zero along with invalid values.
+
+@@ Make a separate counter | 56
+Given a non-nil counter, return a new one with the same count. Changing it must leave the input alone.
+type Counter = ref object
+  n: int
+proc clone(c: Counter): Counter =
+--
+  Counter(n: c.n)
+--
+  c
+==
+clone(Counter(n: 3)).n | 3
+clone(Counter()).n | 0
+clone(Counter(n: -1)).n | -1
+(block: (let a = Counter(); let b = clone(a); inc b.n; a.n)) | 0 | miss
+Construct a fresh object and initialize the integer from the source. The mutation probe distinguishes independent identity from matching contents.
+Returning the reference passes all three initial value tests. The final write exposes that both names reach the same object.
+
+@@ Service the oldest request | 64
+Enqueue the given numbers in order and remove up to two requests from the front. Return the removed values in service order.
+import std/deques
+proc serve(xs: seq[int]): seq[int] =
+--
+  var q = xs.toDeque
+  while q.len > 0 and result.len < 2:
+    result.add q.popFirst()
+--
+  var q = xs.toDeque
+  while q.len > 0 and result.len < 2:
+    result.add q.popLast()
+==
+serve(@[]) | newSeq[int]()
+serve(@[5]) | @[5]
+serve(@[5, 7]) | @[5, 7] | miss
+serve(@[5, 7, 9]) | @[5, 7] | miss
+Check both available input and remaining service capacity. Removing at the head implements arrival order.
+Removing at the tail makes the newest request run first. An empty or single-item queue cannot expose the difference.
+
+@@ Remember a running total | 68
+Return a callback that adds each argument to its own running balance and returns the updated value. Assume additions fit.
+proc balance(start: int): proc(n: int): int =
+--
+  var total = start
+  result = proc(n: int): int =
+    total += n
+    total
+--
+  result = proc(n: int): int = start + n
+==
+balance(5)(2) | 7
+balance(0)(-2) | -2
+balance(8)(0) | 8
+(block: (let b = balance(1); discard b(2); b(3))) | 6 | miss
+Allocate one variable per factory call and capture it in the returned procedure. Both calls in the final check reach that same variable.
+Using the starting balance for every call ignores previous transactions. A single call cannot expose the missing state.
+
+@@ Return a generic endpoint | 73
+Return the last item of any nonempty input or a fallback of the same type on empty input.
+func lastOr[T](xs: openArray[T];
+               fallback: T): T =
+--
+  if xs.len == 0: fallback else: xs[^1]
+--
+  if xs.len == 0: fallback else: xs[0]
+==
+lastOr(newSeq[int](), 7) | 7
+lastOr([1], 9) | 1
+lastOr([3, 5], 8) | 5 | miss
+lastOr(["a", "b"], "?") | "b" | miss
+Share one type across the input elements, fallback and result. Index from the end only on the nonempty path.
+Returning slot zero works on a singleton but changes the endpoint for longer inputs of either type.
+
+@@ Evaluate a supplied call once | 80
+Implement a template that adds an integer expression to itself but evaluates it only once. Assume the sum fits.
+var calls = 0
+proc tick(): int =
+  inc calls
+  calls
+template doubled(x: int): int =
+--
+  block:
+    let v = x
+    v + v
+--
+  x + x
+==
+doubled(0) | 0
+doubled(3) | 6
+doubled(tick()) | 2 | miss
+calls | 1 | miss
+Store the expansion in a hygienic local. The last two checks run in order and measure both the value and the number of calls.
+Substituting twice invokes the counter twice. Literals alone would make this version look correct.
+
+@@ Test both ends of a range | 90
+Return a value clamped to the inclusive interval 1 through 5. Export the procedure for use in another module.
+func rating*(n: int): int =
+--
+  clamp(n, 1, 5)
+--
+  min(n, 5)
+==
+rating(0) | 1 | miss
+rating(1) | 1
+rating(5) | 5
+rating(6) | 5
+Clamping enforces both bounds. Check a point just outside each end as well as both inclusive endpoints.
+An upper cap satisfies three of these tests but still permits values below one.
+
+@@ Count blank records too | 94
+Count all lines delivered by a string stream, including empty lines. Do not add a record just because the input ends in a newline.
+import std/streams
+proc rows(text: string): int =
+--
+  let s = newStringStream(text)
+  defer: s.close()
+  var line: string
+  while s.readLine(line): inc result
+--
+  let s = newStringStream(text)
+  defer: s.close()
+  var line: string
+  while s.readLine(line):
+    if line.len > 0: inc result
+==
+rows("") | 0
+rows("abc") | 1
+rows("abc\n") | 1
+rows("a\n\nb") | 3 | miss
+Use the success flag of the read operation. It distinguishes an empty record from exhaustion.
+Checking the content instead discards the middle record in the final input.
+
+@@ Enforce a fractional deadline | 101
+Return true once an elapsed duration has reached at least 1500 milliseconds, including equality.
+import std/times
+func expired(d: Duration): bool =
+--
+  d >= initDuration(milliseconds = 1500)
+--
+  d.inSeconds >= 1
+==
+expired(initDuration()) | false
+expired(initDuration(milliseconds = 1499)) | false | miss
+expired(initDuration(milliseconds = 1500)) | true
+expired(initDuration(seconds = 2)) | true
+Compare durations in their native representation so the fractional second remains part of the boundary.
+Rounding the threshold down to one second makes the timer expire too early.
+
+@@ Preserve request order | 104
+Start two asynchronous calls using the supplied fetch procedure. Return a future of the results in argument order.
+import std/asyncdispatch
+proc fetch(n: int): Future[int] {.async.} =
+  await sleepAsync(1)
+  return n
+proc pair(a, b: int): Future[seq[int]] =
+--
+  let first = fetch(a)
+  let second = fetch(b)
+  all(first, second)
+--
+  let first = fetch(a)
+  let second = fetch(b)
+  all(second, first)
+==
+waitFor(pair(1, 1)) | @[1, 1]
+waitFor(pair(1, 9)) | @[1, 9] | miss
+waitFor(pair(8, 2)) | @[8, 2] | miss
+waitFor(pair(0, -1)) | @[0, -1] | miss
+The procedure can return the combined future directly. Only the test harness waits synchronously.
+Starting in the intended order is insufficient if the futures are then passed to `all` in reverse order. Equal values hide this bug.

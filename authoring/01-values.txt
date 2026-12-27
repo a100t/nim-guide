@@ -1,0 +1,250 @@
+# Bind values and branch
+@@ Keep a starting balance | let, var, const, inc | 55
+const pack = 6
+let cartons = 3
+var stock = pack * cartons
+let opening = stock
+inc stock, 2
+echo opening, " -> ", stock
+== 18 -> 20
+let opening = stock | This binds the current integer, 18. Later writes to `stock` cannot change that snapshot.
+inc stock, 2 | Command syntax omits the parentheses. `inc(stock, 2)` updates the variable in place. The comma still separates arguments.
+Use `const` for a value the compiler must compute. A `let` initializer can run at runtime. Use `var` for a binding you need to update. A `let` holding a reference can still lead to mutable data.
+inc stock, 2 | dec stock, pack | 18 -> 12 | Removing a whole carton changes only the running count.
+! var stock = pack * cartons | let stock = pack * cartons | immutable | The mutating call requires a writable first argument. The initializer is legal either way.
+
+@@ Choose a value lazily | if expression, elif, short circuit | 43
+let sizes = @[0, 7]
+for n in sizes:
+  let batches =
+    if n == 0: 0
+    else: 1 + (n - 1) div 3
+  echo n, ": ", batches
+== 0: 0\n7: 3
+let batches = | The indented `if` supplies one value per iteration. Both branches return integers; a value-producing `if` needs a fallback.
+1 + (n - 1) div 3 | Set aside one item, count complete groups among the rest and add one. For seven items the groups hold 3, 3 and 1.
+Only the selected branch runs. At zero the other formula would give 1 because integer division truncates toward zero. To guard an index, use the same idea in `xs.len > 0 and xs[0] > 0`.
+else: 1 + (n - 1) div 3 | else: n div 3 | 0: 0\n7: 2 | Floor division on positive inputs counts only full batches. The last item now has no batch.
+
+@@ Classify a status code | case, of, ranges | 17
+let status = 304
+let action = case status
+  of 200..299: "store"
+  of 304: "reuse"
+  of 408, 429: "retry"
+  else: "report"
+echo action
+== reuse
+of 200..299: "store" | Both endpoints belong to this interval. Each label covers distinct values and the selected branch ends without a `break`.
+of 408, 429: "retry" | A comma lists separate alternatives. This branch does not cover the codes between 408 and 429.
+Use `case` for a partition of one value. For an enum, list all members and omit `else` so a new member forces a review. Use `if` and `elif` when the first matching predicate should win.
+let status = 304 | let status = 420 | report | The code lies between two retry codes but matches neither.
+
+@@ Stop at a sentinel | for, break, continue, pairs | 61
+let readings = [3, -1, 4, 0, 9]
+var total = 0
+for i, x in readings:
+  if x == 0: break
+  if x < 0: continue
+  total += x
+  echo i, ": ", total
+== 0: 3\n2: 7
+for i, x in readings: | The two names request index and item via `pairs`. This array starts at index zero. `for x in readings` would use `items` instead.
+if x < 0: continue | Skip the rest of this iteration. The next valid reading still has its original index, 2.
+`break` exits the nearest loop, so 9 never enters the sum. To leave several nested loops together, give an enclosing `block` a name and break to that name.
+if x == 0: break | if x == 0: continue | 0: 3\n2: 7\n4: 16 | Zero now means a missing reading rather than the end of the stream.
+
+@@ Walk up to a boundary | while, and, half-open ranges, ..< | 20
+let line = "team:blue"
+var i = 0
+while i < line.len and line[i] != ':':
+  inc i
+echo i, " ", line[0 ..< i]
+== 4 team
+i < line.len and line[i] != ':' | `and` checks the left operand first. At the end it skips the index operation, which would otherwise be out of bounds.
+line[0 ..< i] | The slice includes byte zero and excludes byte `i`. With a leading colon the result would be the empty string.
+Keep the cursor on the first byte you have not consumed. On exit that position is either the delimiter or the length. For a fixed delimiter alone `find` is shorter; a loop can also track escapes or quotes.
+let line = "team:blue" | let line = "team" | 4 team | Both scans stop after four bytes. Check `i < line.len` if you need to know whether a colon was actually present.
+
+@@ Split seconds into parts | div, mod, integer division, conversion | 8
+let seconds = 125
+let minutes = seconds div 60
+let remainder = seconds mod 60
+echo minutes, "m ", remainder, "s"
+== 2m 5s
+seconds div 60 | Integer division discards the fractional part toward zero. Use `/` for a floating-point quotient.
+seconds mod 60 | The remainder satisfies `seconds == 60 * minutes + remainder` here. A nonzero remainder has the sign of the dividend.
+This display expects a nonnegative duration. Check your domain before using a remainder as an index, and reject zero divisors before evaluating either operation.
+let seconds = 125 | let seconds = -125 | -2m -5s | Both components become negative. For a clock display decide how to handle the sign before splitting the magnitude.
+
+# Design a procedure
+@@ Name an optional argument | proc, named arguments, default parameters, UFCS | 11
+proc label(name: string; n = 1;
+           unit = "pc"): string =
+  name & ": " & $n & " " & unit
+
+echo "ink".label(unit = "ml")
+== ink: 1 ml
+unit = "pc" | The default gives `unit` a string type. Naming this parameter at the call lets us skip `n` without repeating its default.
+"ink".label(unit = "ml") | Dot syntax places the receiver first: `label("ink", unit = "ml")`. The procedure need not belong to the string type.
+The last expression supplies the result. `$n` formats an integer and `&` concatenates strings. Use named arguments to make quantities and flags legible, especially when adjacent parameters have the same type.
+echo "ink".label(unit = "ml") | echo label("ink", 5) | ink: 5 pc | The second positional argument now binds to `n`; `unit` takes its default.
+
+@@ Return two named results | tuple, destructuring, result | 14
+proc splitTime(t: int): tuple[
+    mins, secs: int] =
+  result.mins = t div 60
+  result.secs = t mod 60
+
+let (m, s) = splitTime(93)
+echo m, ":", s
+== 1:33
+tuple[ | The return type names two integer fields. A caller keeping the tuple as `let span = splitTime(93)` can read `span.secs` directly.
+let (m, s) = splitTime(93) | Unpacking follows position, regardless of the local names. The call runs once.
+`result` is the implicit return variable of a procedure with a result type. Assign its fields and fall through, or return a tuple such as `(t div 60, t mod 60)` in one expression.
+let (m, s) = splitTime(93) | let (s, m) = splitTime(93) | 33:1 | Swapping equally typed bindings compiles. The field names on the result make this mistake easier to avoid.
+
+@@ Update only on success | var parameter, return, discard | 57
+proc take(left: var int; n: int): bool =
+  if n < 0 or n > left: return false
+  left -= n
+  result = true
+
+var stock = 5
+let ok = take(stock, 5)
+echo ok, " ", stock
+== true 0
+left: var int | `left` names the caller's writable storage. A literal or a `let` binding cannot supply this parameter.
+if n < 0 or n > left: return false | The guard exits before the subtraction. Asking for exactly the available amount is valid.
+Use a `var` parameter when changing the caller is part of the contract. Here the boolean reports whether that happened. To intentionally ignore a returned value, write `discard take(stock, 1)`.
+let ok = take(stock, 5) | let ok = take(stock, 6) | false 5 | The request fails and all five units remain available.
+! var stock = 5 | let stock = 5 | immutable | A caller must allow mutation even when the procedure might return early.
+
+@@ Read arrays and sequences | openArray, toOpenArray, array slice | 58
+func sum(xs: openArray[int]): int =
+  for x in xs: result += x
+
+let row = [4, 7, 9, 3]
+echo sum(@[5, 6])
+echo sum(row.toOpenArray(1, 2))
+== 11\n16
+xs: openArray[int] | This parameter accepts arrays and sequences of integers. Inside the function the first element has index zero regardless of the original bounds.
+row.toOpenArray(1, 2) | Both indices are inclusive. The call reads a window over 7 and 9 without first constructing a sequence slice.
+Pass a view when you only need to read during the call. Return an owned sequence if the data must outlive its source. Here an empty input leaves the default integer `result` at zero.
+echo sum(row.toOpenArray(1, 2)) | echo sum(row) | 11\n23 | The same function accepts all four array elements without changing its signature.
+
+@@ Pick an overload by type | func, overloads, noSideEffect | 72
+func tag(id: int): string =
+  "#" & $id
+
+func tag(name: string): string =
+  "@" & name
+
+echo tag(12)
+== #12
+func tag(id: int): string = | `func` is shorthand for a procedure with the `noSideEffect` restriction. It can still build a result using mutable local variables.
+echo tag(12) | An integer literal matches the integer overload. Conversion to text inside its body happens after overload selection.
+Use overloads for the same operation on different inputs. Two procedures cannot be distinguished by their return types alone. Keep output in the caller when the transformation should be side-effect free.
+echo tag(12) | echo tag("12") | @12 | Quoting the digits makes the argument a string. The other body now supplies the prefix.
+! "#" & $id | echo id | side effects | Printing from a function violates its effect contract. Keep the formatting expression and print at the call site.
+
+@@ Accept a list of arguments | varargs, $, join | 40
+import std/strutils
+
+proc path(parts: varargs[string, `$`]):
+    string =
+  parts.join("/")
+
+echo path("items", 14, "size")
+== items/14/size
+varargs[string, `$`] | Extra arguments are gathered for the call. The second parameter names the conversion to apply to arguments such as the integer 14. Backticks let an operator act as a name.
+parts.join("/") | `join` puts a separator between consecutive strings. It adds nothing at the beginning or end on its own.
+Use `varargs` for a convenient list at the call site. For an existing buffer, `openArray` usually says enough. This builds a display label; filesystem paths have platform-specific joining rules.
+echo path("items", 14, "size") | echo path("items", "", "size") | items//size | The empty part still occupies a position, so two separators meet.
+
+# Model records and states
+@@ Copy a value object | object, fields, construction | 56
+type Ticket = object
+  title: string
+  votes: int
+
+let first = Ticket(title: "Map")
+var draft = first
+inc draft.votes
+echo first.votes, " ", draft.votes
+== 0 1
+Ticket(title: "Map") | The constructor names the field being set. With no explicit initializer for `votes`, its integer default is zero.
+var draft = first | This creates another value. Changing the copy's counter leaves `first` intact. If a field were a `ref`, both records could still reach the same referent.
+Keep independent state in ordinary objects. A constructor lists data but does not check a business rule such as a nonempty title. Put validation in a procedure and hide the fields in a module when needed.
+inc draft.votes | draft.votes = first.votes + 4 | 0 4 | The calculation reads from the original, but only the new record is written.
+
+@@ Index by a meaningful name | enum, array, ord | 15
+type Size = enum small, medium, large
+let prices: array[Size, int] =
+  [150, 200, 260]
+let choice = medium
+echo choice, " ", prices[choice]
+== medium 200
+array[Size, int] | The index type fixes the array's bounds. A dense three-member enum supplies exactly three positions in declaration order.
+prices[choice] | Pass a `Size` directly. Its ordinal position selects a price; `ord(medium)` happens to be 1 here.
+Use a dense enum to make every choice have a slot. Reordering the enum changes how positional data lines up. For sparse or changing keys, use a table instead.
+let choice = medium | let choice = large | large 260 | The last enum member reads the last slot without an index conversion.
+
+@@ Combine small sets of flags | set, incl, excl, membership | 29
+type Right = enum read, edit, share
+var mine: set[Right] = {read}
+mine.incl edit
+let needed = {read, edit}
+echo needed <= mine, " ", share in mine
+== true false
+mine.incl edit | A built-in set records each member once. Adding an existing member has no further effect. `excl` clears that membership.
+needed <= mine | Subset comparison asks whether every required right is present. `in` tests just one member.
+For small ordinal domains the set is a compact bitset. Use `+` for union, `*` for intersection and `-` for difference. A large or string-valued domain calls for a different representation.
+mine.incl edit | mine.incl share | false true | Sharing is now allowed, but the required pair still lacks editing.
+
+@@ Keep units distinct | distinct, borrow pragma, type conversions | 73
+type Cents = distinct int
+proc `+`(a, b: Cents): Cents {.borrow.}
+
+let cost = Cents(175)
+let fee = Cents(25)
+echo int(cost + fee)
+== 200
+distinct int | The representation comes from `int` but an ordinary integer is not automatically an amount of money. A type alias alone would preserve interchangeability.
+{.borrow.} | Reuse the underlying addition for this signature. Backticks declare an operator, and the return type keeps the sum in cents.
+Convert explicitly at input and output. Borrow only the operations that make sense for the unit. The underlying arithmetic still has finite range; a distinct type does not check an amount's validity.
+let fee = Cents(25) | let fee = Cents(-25) | 150 | Negative values are still representable. The operation now applies a discount.
+! let fee = Cents(25) | let fee = 25 | type mismatch | The borrowed overload accepts two `Cents` values. Wrap an integer only after identifying its unit.
+
+@@ Attach data to each case | case object, variant, discriminant | 49
+type
+  Kind = enum hit, miss
+  Lookup = object
+    case kind: Kind
+    of hit: value: int
+    of miss: reason: string
+
+let r = Lookup(kind: hit, value: 0)
+case r.kind
+of hit: echo "found ", r.value
+of miss: echo r.reason
+== found 0
+case kind: Kind | The discriminator selects the available fields. A successful zero and a failed lookup have different shapes.
+of hit: echo "found ", r.value | Read the payload only in its active branch. Reading an inactive field can raise `FieldDefect` with checks enabled.
+Build a complete value for the desired branch. To change variants, replace the whole object instead of assigning a new discriminator and then trying to repair its fields.
+let r = Lookup(kind: hit, value: 0) | let r = Lookup(kind: miss, reason: "gone") | gone | The same exhaustive case now selects the string payload.
+
+@@ Validate a bounded integer | range, low, high, narrowing | 43
+type Percent = range[0..100]
+proc display(n: int): string =
+  if n < low(Percent) or n > high(Percent):
+    return "invalid"
+  let p = Percent(n)
+  $p & "%"
+
+echo display(100)
+== 100%
+range[0..100] | The endpoints 0 and 100 both belong to the type. Use `low` and `high` to query the bounds instead of repeating them in the guard.
+let p = Percent(n) | The guard proves that this runtime conversion fits. With range checks on, converting an out-of-range variable could otherwise raise `RangeDefect`.
+Validate external input before narrowing it. A range documents the stored value; it does not make every intermediate arithmetic result fit back into that range.
+echo display(100) | echo display(101) | invalid | The high endpoint is accepted, but the next integer exits before conversion.

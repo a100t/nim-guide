@@ -1,0 +1,296 @@
+# Use files and arguments
+@@ Read a command line | parseopt, getopt, commandLineParams | 46
+import std/parseopt
+
+var p = initOptParser(@["--limit:3",
+                        "-v", "jobs"])
+for kind, key, val in p.getopt():
+  case kind
+  of cmdLongOption: echo key, "=", val
+  of cmdShortOption: echo "flag ", key
+  of cmdArgument: echo "file ", key
+  of cmdEnd: break
+== limit=3\nflag v\nfile jobs
+initOptParser | Supply an explicit argument sequence for a repeatable run. Use `initOptParser()` to read the running program's command line instead.
+for kind, key, val in p.getopt(): | The tag distinguishes short and long options from positional arguments. The key omits the leading dashes; a value remains text until parsed.
+Reject unknown keys before acting. Validate the numeric range of `limit` separately. For positional arguments alone, `commandLineParams()` from `std/os` returns the arguments without the executable name.
+var p = initOptParser(@["--limit:3", | var p = initOptParser(@["--limit=8", | limit=8\nflag v\nfile jobs | The default parser also accepts an equals sign between a long option and its value.
+
+@@ Separate a filename | splitFile, changeFileExt, std/os, paths | 38
+import std/os
+
+let path = "logs" / "app.03.txt"
+let (dir, stem, ext) = splitFile(path)
+echo dir, " ", stem, " ", ext
+echo extractFilename(path.changeFileExt("csv"))
+== logs app.03 .txt\napp.03.csv
+"logs" / "app.03.txt" | This overload joins path components using the platform's conventions. It does not check for a file on disk.
+splitFile(path) | The extension includes the final dot. The earlier dot remains part of the stem. The directory excludes the filename.
+Use `changeFileExt` to replace a suffix. It computes a new path without renaming anything. Here `extractFilename` makes the result independent of the directory separator.
+let path = "logs" / "app.03.txt" | let path = "logs" / "app.03.log" | logs app.03 .log\napp.03.csv | The original extension changes, but the same stem still produces the same target name.
+
+@@ Round-trip a temporary file | createTempFile, readFile, writeLine, close | 95
+import std/[tempfiles, os]
+
+proc demo() =
+  let (f, path) = createTempFile("row", ".txt")
+  defer: removeFile(path)
+  block:
+    defer: f.close()
+    f.writeLine("blue")
+  echo readFile(path).len > 0
+
+demo()
+== true
+createTempFile("row", ".txt") | Create a fresh file and receive an open handle plus its actual path. A fixed demonstration filename could overwrite existing data.
+defer: f.close() | The inner block closes the writer before `readFile` reopens the path. The outer cleanup removes the file after the read.
+Use `readFile` for a bounded file that fits in memory. Creation, writing and cleanup can fail; this short program lets exceptions reach the caller instead of reporting false success.
+f.writeLine("blue") | f.write("") | false | No bytes are written, not even a terminator. The closed file reads back as an empty string.
+
+@@ Read lines from a stream | newStringStream, readLine, std/streams | 47
+import std/streams
+
+proc show(data: string) =
+  let s = newStringStream(data)
+  defer: s.close()
+  var line: string
+  while s.readLine(line):
+    echo "[", line, "]"
+
+show("a\n\nb")
+== [a]\n[]\n[b]
+while s.readLine(line): | The boolean reports whether a line was read. An empty line is still a successful read and must not be mistaken for end of input.
+echo "[", line, "]" | The terminator is absent from the returned line. The brackets reveal the empty middle record.
+Use a string stream to test code that consumes a stream interface without accessing disk. A final line need not end with a newline to be delivered.
+show("a\n\nb") | show("a\nb\n") | [a]\n[b] | The last newline finishes b. It does not supply another empty record.
+
+@@ Process a file one line at a time | lines, writeFile, line iterator | 93
+import std/[tempfiles, os]
+
+proc countRows(data: string): int =
+  let (f, path) = createTempFile("in", ".txt")
+  defer: removeFile(path)
+  f.close()
+  writeFile(path, data)
+  for line in lines(path):
+    if line.len > 0: inc result
+
+echo countRows("red\n\nblue")
+== 2
+writeFile(path, data) | Write the fixture into the temporary path, replacing its contents. This convenience operation is inappropriate for an existing file you must preserve.
+for line in lines(path): | Iterate over lines without loading the entire file as a sequence. The iterator handles the file used for reading.
+Only zero-length rows are skipped. A row of spaces is not empty under this policy. To ignore whitespace-only rows as well, test the length after `strip`.
+echo countRows("red\n\nblue") | echo countRows("red\n \nblue") | 3 | A single space turns the previously empty row into a counted row.
+
+@@ Handle a failed open | open, File, fmRead, IOError | 53
+import std/[tempfiles, os]
+
+proc look(name: string) =
+  let dir = createTempDir("demo", "")
+  defer: removeDir(dir)
+  writeFile(dir / "a", "data")
+  var f: File
+  if not f.open(dir / name, fmRead):
+    echo "cannot open"
+    return
+  defer: f.close()
+  echo f.readAll()
+
+look("b")
+== cannot open
+f.open(dir / name, fmRead) | This overload takes a writable file handle and reports success as a boolean. A false result does not distinguish absence from other open failures.
+defer: f.close() | The guard has established that the handle is open. Close it before the earlier deferred directory removal runs.
+Open the file you intend to use rather than checking existence first. A separate existence check can go stale. The path-returning `open` alternative that returns a `File` raises `IOError` on failure.
+look("b") | look("a") | data | The fixture contains a file named a, so the read and close paths now run.
+
+# Exchange data and measure time
+@@ Decode a typed record | jsonTo, std/jsonutils, deserialization | 48
+import std/[json, jsonutils]
+
+type Job = object
+  title: string
+  done: bool
+
+let data = %*{"title": "sort", "done": false}
+let job = jsonTo(data, Job)
+echo job.title, " ", job.done
+== sort false
+%* | Construct a JSON tree with a nested literal syntax. Unlike parsing a string, this starts with Nim expressions and already typed values.
+jsonTo(data, Job) | Request a `Job` from the tree. The record fields specify the expected names and types. A schema mismatch can raise a conversion error.
+Use typed decoding for a known schema. Validate business rules such as a nonempty title after decoding. Use a dynamic tree when fields have several possible shapes.
+let data = %*{"title": "sort", "done": false} | let data = %*{"title": "sort", "done": true} | sort true | The boolean field changes without changing the schema.
+
+@@ Encode nested values | toJson, serialization, JSON path | 97
+import std/[json, jsonutils]
+
+type Batch = object
+  ids: seq[int]
+
+let batch = Batch(ids: @[3, 8])
+let node = batch.toJson
+echo $node
+echo node["ids"][0].getInt
+== {"ids":[3,8]}\n3
+batch.toJson | Walk the record and build a JSON tree. Its sequence becomes an array. This step returns a node, not serialized bytes.
+echo $node | Convert the tree to compact JSON text. The next line still indexes the tree, not that text.
+Use direct indexing when the schema and array bounds are known. For incoming data, check the kind and length first. Represent an external contract with a deliberate record rather than exposing private state by accident.
+let batch = Batch(ids: @[3, 8]) | let batch = Batch(ids: @[8, 3]) | {"ids":[8,3]}\n8 | Array order survives encoding. The first element changes at both levels.
+
+@@ Read a configuration key | loadConfig, getSectionValue, std/parsecfg | 46
+import std/[parsecfg, streams]
+
+let text = "[ui]\nmode=compact\n"
+let cfg = loadConfig(newStringStream(text))
+echo cfg.getSectionValue("ui", "mode", "wide")
+== compact
+loadConfig(newStringStream(text)) | Read section and key syntax from an in-memory source. The same lookup works on a configuration loaded from a path.
+getSectionValue("ui", "mode", "wide") | Look in section ui for the key mode. The third argument supplies a string when the requested key is absent.
+Defaults belong to a specific key. Convert numeric or enumerated text only after choosing that key's fallback, and decide whether an invalid setting should produce an error.
+let text = "[ui]\nmode=compact\n" | let text = "[print]\nmode=compact\n" | wide | The same spelling in a different section no longer overrides the UI default.
+
+@@ Represent an instant in UTC | fromUnix, utc, format, std/times | 101
+import std/times
+
+let instant = fromUnix(3600)
+let stamp = instant.utc
+echo stamp.format("yyyy-MM-dd HH:mm:ss")
+== 1970-01-01 01:00:00
+fromUnix(3600) | Interpret the integer as seconds since the Unix epoch. No local time zone is required to identify the instant.
+instant.utc | Convert to calendar fields in UTC. Uppercase `MM` denotes the month and lowercase `mm` the minute in the format string.
+Store an instant when comparing events, and choose a zone when displaying one. Make the zone explicit in an external protocol. Seconds and milliseconds are different units even if both arrive as integers.
+let instant = fromUnix(3600) | let instant = fromUnix(-1) | 1969-12-31 23:59:59 | One second before the epoch falls on the previous UTC date.
+
+@@ Subtract two instants | Duration, inSeconds, initDuration | 102
+import std/times
+
+let start = fromUnix(10)
+let stop = start + initDuration(
+  milliseconds = 1750)
+let elapsed = stop - start
+echo elapsed.inSeconds
+echo elapsed.inMilliseconds
+== 1\n1750
+initDuration( | Construct a fixed interval from named units. Adding it to an instant produces another instant.
+stop - start | Subtraction yields a `Duration`. The whole-second conversion loses precision, but the original duration still contains the fractional part.
+Compare durations directly when testing a deadline. Fixed elapsed time differs from calendar arithmetic: a local day crossing a clock change need not last 24 hours.
+milliseconds = 1750) | milliseconds = 999) | 0\n999 | An interval shorter than one second becomes zero when reduced to whole seconds.
+
+@@ Check an elapsed budget | MonoTime, getMonoTime, std/monotimes | 100
+import std/[monotimes, times]
+
+let start = getMonoTime()
+let budget = initDuration(seconds = 2)
+let sample = start + initDuration(
+  milliseconds = 2000)
+echo sample - start >= budget
+== true
+getMonoTime() | Capture a point on a monotonic clock. Its origin is not a calendar date, so compare differences from the same clock.
+sample - start >= budget | Treat equality as expiration. A synthetic sample makes the boundary reproducible without sleeping in the example.
+In a running operation take the second sample with another `getMonoTime()` call. Use wall time for a human-readable timestamp and a monotonic clock for an elapsed budget.
+milliseconds = 2000) | milliseconds = 1999) | false | One millisecond remains. No conversion to whole seconds obscures the boundary.
+
+# Coordinate asynchronous work
+@@ Wait at the outer boundary | async, await, Future, waitFor | 104
+import std/asyncdispatch
+
+proc answer(n: int): Future[int] {.async.} =
+  await sleepAsync(1)
+  return n + 1
+
+echo waitFor answer(7)
+== 8
+Future[int] | The call returns a future representing an eventual integer. The async transformation turns a returned integer into completion of that future.
+await sleepAsync(1) | Suspend this procedure until the timer completes. The event loop can run other ready work during the wait.
+Use `await` inside asynchronous code and `waitFor` at the synchronous entry point. This is cooperative scheduling, so a long CPU-bound loop can delay every other task on the same dispatcher.
+return n + 1 | return n * 2 | 14 | The future completes with a different payload. The waiting code still extracts an integer.
+
+@@ Collect two pending results | all, asyncdispatch, scheduling | 105
+import std/asyncdispatch
+
+proc fetch(id: int): Future[int] {.async.} =
+  await sleepAsync(1)
+  return id
+
+let a = fetch(4)
+let b = fetch(9)
+echo waitFor all(a, b)
+== @[4, 9]
+let b = fetch(9) | Start the second operation before waiting for the first. Both can be pending at the same time on one dispatcher.
+all(a, b) | Combine the futures into one future of a sequence. Successful results correspond to the supplied order, regardless of which timer fires first.
+Creating both futures before waiting permits overlap. Starting the second only after awaiting the first would serialize these independent delays. Overlap alone does not imply parallel CPU execution.
+echo waitFor all(a, b) | echo waitFor all(b, a) | @[9, 4] | The operations start in the original order. Only the requested collection order changes.
+
+@@ Observe an asynchronous failure | failed future, async exceptions | 52
+import std/asyncdispatch
+
+proc load(ok: bool): Future[int] {.async.} =
+  await sleepAsync(1)
+  if not ok:
+    raise newException(ValueError, "empty")
+  return 7
+
+try:
+  echo waitFor load(false)
+except ValueError:
+  echo "retry"
+== retry
+raise newException(ValueError, "empty") | Failure after suspension completes the future with an exception instead of an integer.
+echo waitFor load(false) | Waiting observes the failure and transfers control to the handler. There is no integer to print on that path.
+Put the handler around the operation that observes completion. Dropping a future can hide its failure. Use `await` within another async procedure so failures can propagate to its caller.
+echo waitFor load(false) | echo waitFor load(true) | 7 | Successful completion provides the integer and bypasses the retry path.
+
+@@ Wait for a worker thread | Thread, createThread, joinThread | 107
+proc work(n: int) {.thread.} =
+  echo n * n
+
+var worker: Thread[int]
+createThread(worker, work, 6)
+joinThread(worker)
+echo "done"
+== 36\ndone
+Thread[int] | The type argument describes the worker's input, not a return type. This thread procedure receives an integer by value.
+joinThread(worker) | Wait for the worker to terminate before printing the completion marker. Only one thread writes output at a time here.
+Thread creation has a cost. Prefer a bounded set of workers for many small jobs. Joining orders completion; it does not protect concurrent writes made before the join.
+createThread(worker, work, 6) | createThread(worker, work, 7) | 49\ndone | The worker receives another integer. The completion marker still comes last.
+
+@@ Count across threads | Atomic, fetchAdd, std/atomics | 108
+import std/atomics
+
+var count: Atomic[int]
+proc add(n: int) {.thread.} =
+  for i in 0 ..< n:
+    discard count.fetchAdd(1)
+
+var a, b: Thread[int]
+createThread(a, add, 10)
+createThread(b, add, 20)
+joinThreads(a, b)
+echo count.load()
+== 30
+count.fetchAdd(1) | Read and increment as one atomic operation. The discarded return value is the previous count. A separate load and store could lose updates.
+joinThreads(a, b) | Wait for both workers. Only then is the final load guaranteed to include all increments.
+An atomic protects an operation on that atomic value. It does not turn a collection of related writes into a transaction. Use a lock when one invariant spans multiple fields.
+createThread(b, add, 20) | createThread(b, add, 0) | 10 | The second worker performs zero iterations. The first still contributes ten.
+
+@@ Protect a pair of updates | Lock, withLock, std/locks | 107
+import std/locks
+
+var gate: Lock
+var total, jobs: int
+proc record(n: int) {.thread.} =
+  withLock gate:
+    total += n
+    inc jobs
+
+initLock(gate)
+var a, b: Thread[int]
+createThread(a, record, 3)
+createThread(b, record, 5)
+joinThreads(a, b)
+deinitLock(gate)
+echo total, "/", jobs
+== 8/2
+withLock gate: | Take the same lock for both writes and release it on leaving the protected block. A concurrent reader of the pair must follow the same protocol.
+deinitLock(gate) | The joins ensure no worker can still use the lock. The final read needs no lock because all writers have stopped.
+Initialize synchronization before starting workers. Keep the critical section short and avoid blocking calls while holding the lock. This example shares only plain integers across threads.
+createThread(b, record, 5) | createThread(b, record, 0) | 3/2 | A zero contribution still represents a completed job, so the denominator stays two.
