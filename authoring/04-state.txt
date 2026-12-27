@@ -92,7 +92,7 @@ The output traces scope exit. A real resource wrapper also needs a clear policy 
 let last = Mark(id: 2) | let last = Mark(id: 8) | 9\nleave 8\nleave 1\ndone | The changed id appears in the sum and again at destruction, still before the first marker.
 
 # Stream and schedule items
-@@ Yield values on demand | iterator, yield, countup | 33
+@@ Yield values on demand | iterator, yield, inline iterator | 33
 iterator steps(limit: int): int =
   var n = 1
   while n <= limit:
@@ -108,7 +108,7 @@ if x >= 4: break | The consumer can stop before the iterator reaches its own lim
 This is an inline iterator. Use it for a direct `for` traversal. For arbitrary integer bounds guard the doubling against overflow; the small fixed limit here keeps every step representable.
 if x >= 4: break | if x >= 8: break | 1\n2\n4\n8 | The consumer requests one more value before stopping.
 
-@@ Yield positions with values | tuple iterator, enumerate, countdown | 4
+@@ Yield positions with values | tuple iterator, adjacent values, differences | 4
 iterator gaps(xs: openArray[int]):
     tuple[pos, width: int] =
   for i in 1 ..< xs.len:

@@ -100,7 +100,7 @@ look("b")
 == cannot open
 f.open(dir / name, fmRead) | This overload takes a writable file handle and reports success as a boolean. A false result does not distinguish absence from other open failures.
 defer: f.close() | The guard has established that the handle is open. Close it before the earlier deferred directory removal runs.
-Open the file you intend to use rather than checking existence first. A separate existence check can go stale. The path-returning `open` alternative that returns a `File` raises `IOError` on failure.
+Open the file you intend to use rather than checking existence first. A separate existence check can go stale. The `open` overload that returns a `File` raises `IOError` on failure.
 look("b") | look("a") | data | The fixture contains a file named a, so the read and close paths now run.
 
 # Exchange data and measure time

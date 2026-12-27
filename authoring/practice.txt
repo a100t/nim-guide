@@ -174,11 +174,17 @@ proc clone(c: Counter): Counter =
   Counter(n: c.n)
 --
   c
+--
+proc afterChange(): int =
+  let a = Counter()
+  let b = clone(a)
+  inc b.n
+  a.n
 ==
 clone(Counter(n: 3)).n | 3
 clone(Counter()).n | 0
 clone(Counter(n: -1)).n | -1
-(block: (let a = Counter(); let b = clone(a); inc b.n; a.n)) | 0 | miss
+afterChange() | 0 | miss
 Construct a fresh object and initialize the integer from the source. The mutation probe distinguishes independent identity from matching contents.
 Returning the reference passes all three initial value tests. The final write exposes that both names reach the same object.
 
@@ -212,11 +218,16 @@ proc balance(start: int): proc(n: int): int =
     total
 --
   result = proc(n: int): int = start + n
+--
+proc twoCalls(): int =
+  let b = balance(1)
+  discard b(2)
+  b(3)
 ==
 balance(5)(2) | 7
 balance(0)(-2) | -2
 balance(8)(0) | 8
-(block: (let b = balance(1); discard b(2); b(3))) | 6 | miss
+twoCalls() | 6 | miss
 Allocate one variable per factory call and capture it in the returned procedure. Both calls in the final check reach that same variable.
 Using the starting balance for every call ignores previous transactions. A single call cannot expose the missing state.
 

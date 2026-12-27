@@ -5,7 +5,7 @@ import re
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-NAME = 'nim-v1'
+NAME = 'nim-v2'
 VERSION = '2.4.2'
 
 
@@ -62,9 +62,10 @@ class Exercise:
     tests: list
     why: str
     trap: str
+    helper: str
 
     def variants(self):
-        checks = ''
+        checks = self.helper + '\n\n' if self.helper else ''
         failures = []
         for i, (call, expected, *wrong) in enumerate(self.tests, 1):
             checks += f'if {call} != {expected}: echo "case {i}"\n'
@@ -109,9 +110,9 @@ def read_book():
             head, contract, body = record.strip().split('\n', 2)
             title, link = head.split(' | ')
             program, cases = body.split('\n==\n')
-            header, solution, miss = program.split('\n--\n')
+            header, solution, miss, *extra = program.split('\n--\n')
             *calls, why, trap = cases.splitlines()
             exercises.append(Exercise(len(exercises)+1, title, int(link), contract,
                                       header, solution, miss,
-                                      [c.split(' | ') for c in calls], why, trap))
+                                      [c.split(' | ') for c in calls], why, trap, ''.join(extra)))
     return chapters, lessons, exercises

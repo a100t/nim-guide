@@ -83,6 +83,8 @@ def render():
     out.append('</section>')
     for e in exercises:
         out.append(f'<article id="w{e.n}"><small>Write {e.n:02}</small><h2>{e.title}</h2><p>{prose(e.contract)}</p>' + code(e.header))
+        if e.helper:
+            out.append('<h4>Test helper</h4>' + code(e.helper))
         for call, expected, *_ in e.tests:
             out.append(f'<pre class="line">{esc(call)} → {esc(expected)}</pre>')
         out.append('<details><summary>Show solution and near miss</summary>' + code(e.header+'\n'+e.solution) + f'<p>{prose(e.why)}</p><h4>Near miss</h4>' + code(e.miss) + f'<p>{prose(e.trap)}</p></details></article>')

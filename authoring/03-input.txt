@@ -222,7 +222,7 @@ raise newException(BadPort, "bad port") | Construct an exception reference and t
 The rule here is an application policy for a remote port. Catch where a caller can act. Treat defects such as invalid indexing as programming errors to prevent, rather than routine input validation.
 check(0) | check(65535) | accepted | The inclusive upper bound is allowed. Execution continues after the call.
 
-@@ Add context and rethrow | except, rethrow, getCurrentExceptionMsg | 53
+@@ Add context and rethrow | except, rethrow, exception handlers | 53
 import std/strutils
 
 proc quantity(s: string): int =
