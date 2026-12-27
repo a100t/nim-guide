@@ -46,8 +46,9 @@ def check(job):
             return False
         else:
             result = run([str(exe)], tmp)
-            if result.returncode or result.stderr or result.stdout != (output + '\n' if output else ''):
-                print(f'{label}: expected {output!r}, got {result.stdout!r}\n{result.stderr}', flush=True)
+            status = 1 if label.startswith('miss/') else 0
+            if result.returncode != status or result.stderr or result.stdout != (output + '\n' if output else ''):
+                print(f'{label}: expected {status}, {output!r}; got {result.returncode}, {result.stdout!r}\n{result.stderr}', flush=True)
                 return False
     marker.touch()
     return True

@@ -24,9 +24,18 @@ footer{padding:.55rem 0;font-size:.94rem}footer+footer{border-top:1px solid #cdd
 .map a,.pair div{background:#e1eeeb;border-radius:.5rem;padding:.75rem;line-height:1.35}
 .task{padding:.7rem 0}.task a{display:block;margin:.32rem 0;font-size:.95rem}
 .pair p{margin:.6rem 0 0}.pair code{background:transparent}.file{display:flex;justify-content:space-between;font-size:.85em}
-input{display:block;font:1rem/1.4 monospace;width:100%;border:2px solid #486375;padding:.7rem;margin:.4rem 0;border-radius:.5rem}
+.recall input{display:block;font:1rem/1.4 monospace;width:100%;border:2px solid #486375;padding:.7rem;margin:.4rem 0;border-radius:.5rem}
 .recall span{display:none}.recall label{font-size:.9rem;color:#355165}.recall:has(input:valid) .ok{display:block;color:#00695d;font-weight:700}
 .recall:has(input:invalid:not(:placeholder-shown)) .retry{display:block;color:#803e16}
 summary{padding:.8rem 0}details[open]{padding-bottom:.6rem}section summary{padding-bottom:0}
 article:target small,section:target h3{color:#794806}code{overflow-wrap:anywhere}
+.quiz{background:#fffdf7;border:1px solid #cedbd9;border-radius:.7rem;margin:.8rem 0;padding:.8rem;overflow-wrap:anywhere}
+.quiz fieldset{border:0;padding:0;margin:0;min-inline-size:0}.quiz legend{font-weight:700;padding:0}
+.quiz label{display:flex;align-items:baseline;gap:.6rem;padding:.7rem 0;cursor:pointer;border-bottom:1px solid #dbe4e3}
+.quiz input{flex-shrink:0;width:1rem;height:1rem;accent-color:#00695d}
+.quiz button{margin-top:.7rem;border:0;border-radius:.4rem;padding:.5rem .7rem;background:#e1eeeb;color:#005e57;cursor:pointer;font-weight:bold}
+.report .again,.report .right{font-weight:700}.report .right{color:#00695d}.report .again{color:#903b13;display:none}
+.quiz:has(.fails input:not(:checked),.passes input:checked) .again{display:block}
+.quiz:has(.fails input:not(:checked),.passes input:checked) .right{display:none}
+.trace{color:#fff;background:#203c54}.hint,.answer,.repair{border-bottom:1px solid #bdcbd2}
 @media(max-width:410px){nav{font-size:.78rem;padding:.9rem .55rem;gap:.25rem}h1{font-size:2.25rem}h2{font-size:1.7rem}}

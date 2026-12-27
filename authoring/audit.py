@@ -20,9 +20,9 @@ def check():
     archive = ROOT / (NAME + '-examples.zip')
     assert b64decode(download[1]) == archive.read_bytes()
     with ZipFile(archive) as z:
-        expected = dict(contents(lessons, exercises))
-        assert set(z.namelist()) == set(expected)
-        for name, source in expected.items():
+        archive_files = dict(contents(lessons, exercises))
+        assert set(z.namelist()) == set(archive_files)
+        for name, source in archive_files.items():
             assert z.read(name) == source.encode(), name
     pdf_file = pdf.open(ROOT / (NAME + '.pdf'))
     assert len(pdf_file.get_toc()) == len(pdf_file)
@@ -44,7 +44,22 @@ def check():
         displayed = compact(page.get_text())
         for s in [*files(lesson.code).values(), lesson.output, lesson.old, lesson.new, lesson.after]:
             assert compact(s) in displayed, (page.number+1, s, displayed[:500])
-    print(len(pdf_file), 'pages,', links, 'links,', len(lessons), 'listings and edits,', len(expected), 'ZIP entries')
+    practice = start + len(lessons) + len(chapters) + 1
+    repairs = len(pdf_file) - len(exercises)
+    for e in exercises:
+        problem = pdf_file[practice+e.n-1]
+        answer = pdf_file[practice+len(exercises)+e.n-1]
+        debug = pdf_file[repairs+e.n-1]
+        assert compact(e.hint.replace('`','')) in compact(problem.get_text()), e.title
+        assert compact(e.header + e.miss) in compact(debug.get_text()), e.title
+        assert compact(e.header + e.solution) in compact(answer.get_text()), e.title
+        for call, expected, *_ in e.tests:
+            assert compact(call) in compact(debug.get_text()) and compact(expected) in compact(debug.get_text()), call
+        for i, _, _, wrong in e.failures():
+            assert compact(f'CASE {i} · GOT{wrong}') in compact(answer.get_text()), e.title
+        for source, dest in [(debug, answer), (problem, debug), (answer, problem)]:
+            assert dest.number in {link['page'] for link in source.get_links()}, (e.n, dest.number)
+    print(len(pdf_file), 'pages,', links, 'links,', len(lessons), 'listings and edits,', len(archive_files), 'ZIP entries')
 
 
 if __name__ == '__main__':

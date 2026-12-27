@@ -1,5 +1,6 @@
 @@ Count partially filled crates | 2
 Return the crates needed for n items. Each crate holds six. Assume n is nonnegative, including zero.
+Hint: Work through 0, 1, 6 and 7 on paper. How many items can you remove before the number of crates must drop by one?
 func crates(n: int): int =
 --
   if n == 0: 0 else: 1 + (n - 1) div 6
@@ -7,14 +8,15 @@ func crates(n: int): int =
   n div 6
 ==
 crates(0) | 0
-crates(1) | 1 | miss
+crates(1) | 1 | 0
 crates(6) | 1
-crates(7) | 2 | miss
+crates(7) | 2 | 1
 Reserve one crate for the first item, then count the complete groups of six among the remaining items. The zero case needs no reservation.
 Counting only full crates loses every partial crate. Exact multiples hide the mistake.
 
 @@ Sum only valid readings | 10
 Sum the nonnegative entries, stopping at the first minus one. Ignore other negatives. Assume the total fits in an int.
+Hint: A negative reading can mean either skip this number or stop reading altogether. Which test has to run first?
 func total(xs: openArray[int]): int =
 --
   for x in xs:
@@ -26,13 +28,14 @@ func total(xs: openArray[int]): int =
 ==
 total([]) | 0
 total([2, -2, 3]) | 5
-total([2, -1, 3]) | 2 | miss
-total([-1, 8]) | 0 | miss
+total([2, -1, 3]) | 2 | 5
+total([-1, 8]) | 0 | 8
 Handle the sentinel before applying the general filter. The implicit integer result starts at zero.
 Treating minus one as just another invalid reading allows later entries into the sum.
 
 @@ Require every permission | 15
 Editing requires both seeing and changing. Extra rights are allowed. Return whether the request is permitted.
+Hint: Try granting a third permission to someone who can already edit. Should that revoke anything?
 type Right = enum see, change, share
 func canEdit(r: set[Right]): bool =
 --
@@ -43,12 +46,13 @@ func canEdit(r: set[Right]): bool =
 canEdit({}) | false
 canEdit({see}) | false
 canEdit({see, change}) | true
-canEdit({see, change, share}) | true | miss
+canEdit({see, change, share}) | true | false
 The required set must be a subset of the supplied rights. Order is irrelevant.
 Equality rejects a caller who has all required rights plus one more.
 
 @@ Drop just the first match | 21
 Return a copy without the first target, preserving order. Leave an absent target alone.
+Hint: After removing one item you no longer need to search. Make sure a failed search cannot become a deletion index.
 func drop(xs: seq[int]; n: int): seq[int] =
 --
   result = xs
@@ -59,7 +63,7 @@ func drop(xs: seq[int]; n: int): seq[int] =
     if x != n: result.add x
 ==
 drop(@[], 1) | newSeq[int]()
-drop(@[2, 1, 2], 2) | @[1, 2] | miss
+drop(@[2, 1, 2], 2) | @[1, 2] | @[1]
 drop(@[4, 7, 1], 7) | @[4, 1]
 drop(@[1, 2], 3) | @[1, 2]
 Search once in the copied value. Guard the miss sentinel before deleting a single slot.
@@ -67,6 +71,7 @@ A filter has no memory of the first removal and drops every match.
 
 @@ Keep tags in arrival order | 29
 Return each distinct string once in order of first appearance. Case matters. The empty string is a valid tag.
+Hint: Decide whether to emit a tag while walking the original sequence. What must you remember about earlier tags?
 import std/sets
 proc unique(xs: seq[string]): seq[string] =
 --
@@ -81,13 +86,14 @@ proc unique(xs: seq[string]): seq[string] =
 ==
 unique(@[]) | newSeq[string]()
 unique(@["a", "a"]) | @["a"]
-unique(@["b", "a", "b"]) | @["b", "a"] | miss
+unique(@["b", "a", "b"]) | @["b", "a"] | @["b", "a", "b"]
 unique(@["", "X", "x"]) | @["", "X", "x"]
 Record the entire history in the set. The result sequence follows input order because the loop visits the source.
 Comparing against the previous output catches adjacent repeats but loses the history of earlier tags.
 
 @@ Count a sorted run | 35
 Count occurrences of k in an ascending array, allowing duplicates. Do not traverse the whole run.
+Hint: Imagine inserting one copy just before the run and another just after it. Work out the distance between those two positions in the original array.
 import std/algorithm
 func countKey(xs: openArray[int];
               k: int): int =
@@ -99,12 +105,13 @@ func countKey(xs: openArray[int];
 countKey([], 3) | 0
 countKey([1, 3], 2) | 0
 countKey([2, 3], 3) | 1
-countKey([3, 3, 3, 4], 3) | 3 | miss
+countKey([3, 3, 3, 4], 3) | 3 | 1
 Subtract the first valid insertion position from the position after all equal keys. No indexing is needed.
 Converting a successful search to one bit answers presence, not multiplicity.
 
 @@ Take a setting's value | 37
 Return everything after the first equals sign with surrounding spaces removed. If the sign is absent, return an empty string.
+Hint: In `x=a=b`, only one of the two equals signs is punctuation. Preserve the other one as data.
 import std/strutils
 func value(line: string): string =
 --
@@ -115,7 +122,7 @@ func value(line: string): string =
   if pair.len >= 2: result = pair[1].strip
 ==
 value("a= b ") | "b"
-value("a=b=c") | "b=c" | miss
+value("a=b=c") | "b=c" | "b"
 value("x") | ""
 value("a=") | ""
 Limit the number of cuts to one. A missing second field leaves the default string result empty.
@@ -123,6 +130,7 @@ Unrestricted splitting produces three fields for the second call, but the code k
 
 @@ Accept only whole dimensions | 45
 Recognize two positive integers separated by a lowercase x. Require the entire input to match. Assume the integers fit.
+Hint: The input can start with a valid pair and still have bytes left. Check consumption separately from positivity.
 import std/strscans
 proc valid(s: string): bool =
 --
@@ -136,13 +144,14 @@ proc valid(s: string): bool =
 ==
 valid("4x9") | true
 valid("0x2") | false
-valid("4x9px") | false | miss
+valid("4x9px") | false | true
 valid("4") | false
 Check complete consumption in the pattern. Only a successful match permits both comparisons to run.
 Without the end marker, a valid prefix masks an unsupported suffix.
 
 @@ Keep zero and reject bad input | 49
 Parse a nonnegative integer with strutils.parseInt. Return an empty option on invalid text or a negative result.
+Hint: List the inputs that carry a payload. Zero needs its own spot on the number line between negative and positive.
 import std/[strutils, options]
 proc amount(s: string): Option[int] =
 --
@@ -159,7 +168,7 @@ proc amount(s: string): Option[int] =
   none(int)
 ==
 amount("7") | some(7)
-amount("0") | some(0) | miss
+amount("0") | some(0) | none(int)
 amount("-1") | none(int)
 amount("?") | none(int)
 The exception handler and the negative branch converge on absence. Zero takes the successful return path.
@@ -167,6 +176,7 @@ A strict positive check discards a legitimate zero along with invalid values.
 
 @@ Make a separate counter | 56
 Given a non-nil counter, return a new one with the same count. Changing it must leave the input alone.
+Hint: An equality check on the two counts is insufficient. Which operation would distinguish two handles to one counter from two separate counters?
 type Counter = ref object
   n: int
 proc clone(c: Counter): Counter =
@@ -184,12 +194,13 @@ proc afterChange(): int =
 clone(Counter(n: 3)).n | 3
 clone(Counter()).n | 0
 clone(Counter(n: -1)).n | -1
-afterChange() | 0 | miss
+afterChange() | 0 | 1
 Construct a fresh object and initialize the integer from the source. The mutation probe distinguishes independent identity from matching contents.
 Returning the reference passes all three initial value tests. The final write exposes that both names reach the same object.
 
 @@ Service the oldest request | 64
 Enqueue the given numbers in order and remove up to two requests from the front. Return the removed values in service order.
+Hint: Draw the queue after three arrivals. Mark the end holding the oldest request and identify both reasons service must stop.
 import std/deques
 proc serve(xs: seq[int]): seq[int] =
 --
@@ -203,13 +214,14 @@ proc serve(xs: seq[int]): seq[int] =
 ==
 serve(@[]) | newSeq[int]()
 serve(@[5]) | @[5]
-serve(@[5, 7]) | @[5, 7] | miss
-serve(@[5, 7, 9]) | @[5, 7] | miss
+serve(@[5, 7]) | @[5, 7] | @[7, 5]
+serve(@[5, 7, 9]) | @[5, 7] | @[9, 7]
 Check both available input and remaining service capacity. Removing at the head implements arrival order.
 Removing at the tail makes the newest request run first. An empty or single-item queue cannot expose the difference.
 
 @@ Remember a running total | 68
 Return a callback that adds each argument to its own running balance and returns the updated value. Assume additions fit.
+Hint: A factory call should initialize the balance once. A callback invocation should find the balance left by the previous call.
 proc balance(start: int): proc(n: int): int =
 --
   var total = start
@@ -227,12 +239,13 @@ proc twoCalls(): int =
 balance(5)(2) | 7
 balance(0)(-2) | -2
 balance(8)(0) | 8
-twoCalls() | 6 | miss
+twoCalls() | 6 | 4
 Allocate one variable per factory call and capture it in the returned procedure. Both calls in the final check reach that same variable.
 Using the starting balance for every call ignores previous transactions. A single call cannot expose the missing state.
 
 @@ Return a generic endpoint | 73
 Return the last item of any nonempty input or a fallback of the same type on empty input.
+Hint: First rule out an empty input. The endpoint you want stays one position from the end as the length changes.
 func lastOr[T](xs: openArray[T];
                fallback: T): T =
 --
@@ -242,13 +255,14 @@ func lastOr[T](xs: openArray[T];
 ==
 lastOr(newSeq[int](), 7) | 7
 lastOr([1], 9) | 1
-lastOr([3, 5], 8) | 5 | miss
-lastOr(["a", "b"], "?") | "b" | miss
+lastOr([3, 5], 8) | 5 | 3
+lastOr(["a", "b"], "?") | "b" | "a"
 Share one type across the input elements, fallback and result. Index from the end only on the nonempty path.
 Returning slot zero works on a singleton but changes the endpoint for longer inputs of either type.
 
 @@ Evaluate a supplied call once | 80
 Implement a template that adds an integer expression to itself but evaluates it only once. Assume the sum fits.
+Hint: Substitute `tick()` for each occurrence of the template parameter on paper. How many calls would that expansion make?
 var calls = 0
 proc tick(): int =
   inc calls
@@ -263,20 +277,21 @@ template doubled(x: int): int =
 ==
 doubled(0) | 0
 doubled(3) | 6
-doubled(tick()) | 2 | miss
-calls | 1 | miss
+doubled(tick()) | 2 | 3
+calls | 1 | 2
 Store the expansion in a hygienic local. The last two checks run in order and measure both the value and the number of calls.
 Substituting twice invokes the counter twice. Literals alone would make this version look correct.
 
 @@ Test both ends of a range | 90
 Return a value clamped to the inclusive interval 1 through 5. Export the procedure for use in another module.
+Hint: For each endpoint, test the endpoint itself and a value just outside it. Which of those four cases must change?
 func rating*(n: int): int =
 --
   clamp(n, 1, 5)
 --
   min(n, 5)
 ==
-rating(0) | 1 | miss
+rating(0) | 1 | 0
 rating(1) | 1
 rating(5) | 5
 rating(6) | 5
@@ -285,6 +300,7 @@ An upper cap satisfies three of these tests but still permits values below one.
 
 @@ Count blank records too | 94
 Count all lines delivered by a string stream, including empty lines. Do not add a record just because the input ends in a newline.
+Hint: An empty line and end of input both seem to contain no text. Look at what the stream reports about the read itself.
 import std/streams
 proc rows(text: string): int =
 --
@@ -302,12 +318,13 @@ proc rows(text: string): int =
 rows("") | 0
 rows("abc") | 1
 rows("abc\n") | 1
-rows("a\n\nb") | 3 | miss
+rows("a\n\nb") | 3 | 2
 Use the success flag of the read operation. It distinguishes an empty record from exhaustion.
 Checking the content instead discards the middle record in the final input.
 
 @@ Enforce a fractional deadline | 101
 Return true once an elapsed duration has reached at least 1500 milliseconds, including equality.
+Hint: At what stage could 1499 and 1500 milliseconds turn into the same number? Keep enough precision to tell them apart.
 import std/times
 func expired(d: Duration): bool =
 --
@@ -316,7 +333,7 @@ func expired(d: Duration): bool =
   d.inSeconds >= 1
 ==
 expired(initDuration()) | false
-expired(initDuration(milliseconds = 1499)) | false | miss
+expired(initDuration(milliseconds = 1499)) | false | true
 expired(initDuration(milliseconds = 1500)) | true
 expired(initDuration(seconds = 2)) | true
 Compare durations in their native representation so the fractional second remains part of the boundary.
@@ -324,6 +341,7 @@ Rounding the threshold down to one second makes the timer expire too early.
 
 @@ Preserve request order | 104
 Start two asynchronous calls using the supplied fetch procedure. Return a future of the results in argument order.
+Hint: Keep both future handles before collecting either value. Do not infer the intended result order from the completion times.
 import std/asyncdispatch
 proc fetch(n: int): Future[int] {.async.} =
   await sleepAsync(1)
@@ -339,14 +357,15 @@ proc pair(a, b: int): Future[seq[int]] =
   all(second, first)
 ==
 waitFor(pair(1, 1)) | @[1, 1]
-waitFor(pair(1, 9)) | @[1, 9] | miss
-waitFor(pair(8, 2)) | @[8, 2] | miss
-waitFor(pair(0, -1)) | @[0, -1] | miss
+waitFor(pair(1, 9)) | @[1, 9] | @[9, 1]
+waitFor(pair(8, 2)) | @[8, 2] | @[2, 8]
+waitFor(pair(0, -1)) | @[0, -1] | @[-1, 0]
 The procedure can return the combined future directly. Only the test harness waits synchronously.
 Starting in the intended order is insufficient if the futures are then passed to `all` in reverse order. Equal values hide this bug.
 
 @@ Add two byte counts | 109
 Return the mathematical sum of two unsigned bytes as an int. The full range from zero to 510 must be representable.
+Hint: Check the type of the operands at the instant addition takes place. Is there enough room for 256?
 func combined(a, b: uint8): int =
 --
   int(a) + int(b)
@@ -355,16 +374,18 @@ func combined(a, b: uint8): int =
 ==
 combined(0, 0) | 0
 combined(255, 0) | 255
-combined(255, 1) | 256 | miss
-combined(255, 255) | 510 | miss
+combined(255, 1) | 256 | 0
+combined(255, 255) | 510 | 254
 The operands are integers by the time addition runs. Even the largest pair fits this wider type.
 A cast after byte addition observes only the wrapped value. Testing 255 and 256 as adjacent totals catches this error.
 
 @@ Refuse unequal column sizes | 116
 Pair two sequences by position. Return an empty option if the lengths differ. Two empty columns form a valid empty result.
+Hint: Ask whether the result alone could distinguish two empty inputs from one empty input paired with a nonempty one.
 import std/[options, sequtils]
 type Rows = seq[(int, int)]
-proc pair(a, b: seq[int]): Option[Rows] =
+proc pair(a, b: seq[int]):
+    Option[Rows] =
 --
   if a.len != b.len: return none(Rows)
   some(zip(a, b))
@@ -373,13 +394,14 @@ proc pair(a, b: seq[int]): Option[Rows] =
 ==
 pair(@[], @[]) | some(newSeq[(int, int)]())
 pair(@[1], @[2]) | some(@[(1, 2)])
-pair(@[1], @[]) | none(Rows) | miss
-pair(@[1], @[2, 3]) | none(Rows) | miss
+pair(@[1], @[]) | none(Rows) | some(@[])
+pair(@[1], @[2, 3]) | none(Rows) | some(@[(1, 2)])
 Validate the two lengths before zipping. Neither side is allowed to lose data, even if a common prefix could be formed.
 Wrapping every result in `some` silently treats truncated data as complete. The two asymmetric tests expose both directions.
 
 @@ Format coordinates consistently | 121
 Define a display operator for a point. Put the horizontal coordinate first, then a comma and the vertical coordinate with no spaces.
+Hint: Give the two coordinates different signs. Write down the two integer strings separately before joining them.
 type Point = tuple[x, y: int]
 func `$`(p: Point): string =
 --
@@ -388,14 +410,15 @@ func `$`(p: Point): string =
   $p.y & "," & $p.x
 ==
 $(Point((0, 0))) | "0,0"
-$(Point((1, 2))) | "1,2" | miss
-$(Point((-3, 3))) | "-3,3" | miss
+$(Point((1, 2))) | "1,2" | "2,1"
+$(Point((-3, 3))) | "-3,3" | "3,-3"
 $(Point((8, 8))) | "8,8"
 Use the named fields rather than numeric positions and format each integer with its built-in operator. The sign is part of each field's spelling.
 The diagonal points cannot expose a coordinate swap. Use an asymmetric point and an input with a sign to distinguish the orders.
 
 @@ Override just the delay | 129
 Build a retry policy for the supplied delay. Clamp a negative delay to zero. Preserve the attempt count declared on the type.
+Hint: Which field should the constructor fill automatically? A delay of zero has a meaning distinct from omitting the delay.
 type Policy = object
   attempts: int = 3
   delay: int = 20
@@ -407,13 +430,14 @@ func retry(n: int): Policy =
 ==
 retry(5).delay | 5
 retry(5).attempts | 3
-retry(0).delay | 0 | miss
-retry(-1).delay | 0 | miss
+retry(0).delay | 0 | 20
+retry(-1).delay | 0 | 20
 Name only the delay field in the constructor. Explicit zero is an allowed choice even though the declared default is twenty.
 Falling back to the whole default object also resets the delay. That makes an immediate retry impossible.
 
 @@ Collect repeated tags | 137
 Decode the query and collect every value whose key is tag. Keep the original order and decode query spaces.
+Hint: One matching key tells you nothing about later keys. Keep scanning after the first match.
 import std/uri
 proc tags(q: string): seq[string] =
 --
@@ -425,13 +449,14 @@ proc tags(q: string): seq[string] =
 ==
 tags("page=2") | newSeq[string]()
 tags("tag=a+b") | @["a b"]
-tags("tag=a&tag=b") | @["a", "b"] | miss
+tags("tag=a&tag=b") | @["a", "b"] | @["a"]
 tags("a=x&tag=a%26b") | @["a&b"]
 The decoder already separates and decodes the components. Accumulate each selected value rather than overwriting the previous one.
 Returning after the first hit makes a multi-valued key behave like a single field. The third case requires both results.
 
 @@ Select a report filename | 140
 Accept filenames whose final extension is csv, ignoring ASCII case. A suffix like .csv.bak is not a CSV file.
+Hint: First separate the filename into its components. Case folding is needed on just one of them.
 import std/[os, strutils]
 func csvFile(name: string): bool =
 --
@@ -441,13 +466,14 @@ func csvFile(name: string): bool =
 ==
 csvFile("sales.csv") | true
 csvFile("report.CSV") | true
-csvFile("sales.csv.bak") | false | miss
+csvFile("sales.csv.bak") | false | true
 csvFile("notes") | false
 Compare the extension portion after folding its ASCII letters. Earlier dots can belong to the stem.
 A substring test accepts a backup file because the old extension is still present in the middle of the name.
 
 @@ Keep a failed transfer atomic | 149
 Move n units between two bins only if n is nonnegative and available. On failure return the unchanged pair. Assume both bins start nonnegative and their sum fits.
+Hint: List every reason to reject a request before computing the new pair. A negative transfer can preserve the total and still be wrong.
 type Bins = tuple[left, right: int]
 func transfer(b: Bins; n: int): Bins =
 --
@@ -460,6 +486,6 @@ func transfer(b: Bins; n: int): Bins =
 transfer((4, 2), 3) | (1, 5)
 transfer((4, 2), 4) | (0, 6)
 transfer((4, 2), 5) | (4, 2)
-transfer((4, 2), -1) | (4, 2) | miss
+transfer((4, 2), -1) | (4, 2) | (left: 5, right: 1)
 Check both bounds before constructing the new tuple. Returning the original value requires no partial update or undo operation.
 Checking only the available amount allows a negative request to move stock in the opposite direction. The total still balances, so check the individual bins too.

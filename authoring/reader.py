@@ -12,7 +12,10 @@ def contents(lessons, exercises):
     index = ['# Nim ' + VERSION, '', 'Run `nim c -r examples/001/main.nim` from here.',
              'Compare `edits/001/main.nim`. The `rejected` examples intentionally fail compilation.',
              'In `practice/01/work.nim`, replace the error pragma with your implementation.',
-             'Run it with `nim c -r`. Passing checks are silent. `miss.nim` demonstrates failing cases.', '']
+             'Run `nim c -r work.nim` in that folder. Passing checks are silent.',
+             'For a debugging exercise, predict which cases fail before running `nim c -r miss.nim`.',
+             'A failing program prints the call, expected value and actual result for each mismatch,',
+             'then exits with status 1. Fix the implementation. Compare with `answer.nim` last.', '']
     for item in lessons:
         index.append(f'- {item.n:03} {item.title}')
         for kind, sources, output, error in item.variants():
@@ -57,6 +60,23 @@ def recall(t):
 <input required pattern="{pattern}" placeholder="Type the highlighted fragment" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
 <span class="ok">Matches the example.</span><span class="retry">Keep going · spaces and case count.</span>
 <details><summary>Reveal fragment</summary>{code(piece)}</details></section>'''
+
+
+def debugging(e, miss_download):
+    parts = ['<details class="repair"><summary>Debug the faulty version</summary>',
+             code(e.header+'\n'+e.miss), miss_download,
+             '<form class="quiz"><fieldset><legend>Which cases fail? Select all that apply.</legend>']
+    for i, (call, expected, *wrong) in enumerate(e.tests, 1):
+        kind = 'fails' if wrong else 'passes'
+        parts.append(f'<label class="{kind}"><input type="checkbox"><span>{i}. <code>{esc(call)}</code> → {esc(expected)}</span></label>')
+    parts.append('''</fieldset><button type="reset">Clear choices</button>
+<details class="report"><summary>Check prediction</summary>
+<p class="right">You found every failing case.</p>
+<p class="again">Compare your selections with the failures below.</p>''')
+    for i, call, expected, wrong in e.failures():
+        parts.append(f'<h4>Case {i} · {esc(call)}</h4><pre class="trace">Expected  {esc(expected)}\nReceived  {esc(wrong)}</pre>')
+    parts.append(f'<p>{prose(e.trap)}</p></details></form></details>')
+    return ''.join(parts)
 
 
 def render():
@@ -114,8 +134,9 @@ def render():
                 out.append(f'<div>{link(n, lessons[n-1].title)}<p>{prose(description)}</p></div>')
             out.append('</div>')
         out.append('</article>')
-    out.append('<h2 id="write">Write the code</h2><section>')
-    out.extend(link('w'+str(e.n), e.title) for e in exercises)
+    out.append('''<h2 id="write">Write or debug</h2><section>
+<p>Write the missing body in <code>work.nim</code> or open the faulty version and predict its failures. Run <code>nim c -r work.nim</code> or <code>nim c -r miss.nim</code> locally. Passing checks are silent. A failed check prints the call and both values.</p>''')
+    out.extend(link('w'+str(e.n), f'{e.n:02}   {e.title}') for e in exercises)
     out.append('</section>')
     for e in exercises:
         out.append(f'<article id="w{e.n}"><small>Write {e.n:02}</small><h2>{e.title}</h2><p>{prose(e.contract)}</p>' + code(e.header))
@@ -125,8 +146,11 @@ def render():
             out.append('<h4>Test helper</h4>' + code(e.helper))
         for call, expected, *_ in e.tests:
             out.append(f'<pre class="line">{esc(call)} → {esc(expected)}</pre>')
-        failed = ', '.join(str(i) for i,case in enumerate(e.tests,1) if len(case)==3)
-        out.append('<details class="answer"><summary>Show solution and near miss</summary>' + code(e.header+'\n'+e.solution) + f'<p>{prose(e.why)}</p><h4>Near miss · fails {failed}</h4>' + code(e.miss) + f'<p>{prose(e.trap)}</p><footer>{downloads[1]} {downloads[2]}</footer></details></article>')
+        out.append(f'<details class="hint"><summary>Get a hint</summary><aside>{prose(e.hint)}</aside></details>')
+        out.append(debugging(e, downloads[2]))
+        out.append('<details class="answer"><summary>Show a solution</summary>' + code(e.header+'\n'+e.solution) + f'<p>{prose(e.why)}</p>{downloads[1]}</details>')
+        next_target = f'w{e.n+1}' if e.n < len(exercises) else 'write'
+        out.append('<footer>'+link('write', 'All exercises') + link(next_target,'Next exercise →' if e.n < len(exercises) else 'Back to start')+'</footer></article>')
     out.append('<h2 id="syntax">Recall the syntax</h2><p>Type the first highlighted fragment from each example. This checks exact text, not equivalent Nim code.</p><div class="map">')
     out.extend(link(f's{i*6+1}', title) for i, title in enumerate(chapters))
     out.append('</div>')

@@ -1,4 +1,4 @@
-# Nim pocket guide · edition 5
+# Nim pocket guide · edition 6
 
 Target: Nim 2.4.2, native C backend, ORC, threads enabled. Keep each edition's standalone artifacts. Change `NAME` in `authoring/book.py` before building a new edition. Only the newest HTML is also `index.html`. Earlier commits contain the exact authoring inputs for their respective editions.
 
@@ -11,7 +11,7 @@ Begin with a complete program. Show its output, then explain the unfamiliar line
 - `authoring/01-values.txt` through `08-workflows.txt`: `#` opens a chapter of six programs. Each `@@` header holds the task, index terms and related **lesson number**. `-- name.nim` introduces a file in a multi-module program. Put the importer `main.nim` last.
 - `==` starts the expected output. Use literal `\n` for a line break in output. Next come two verbatim excerpts with notes, a rule and an edit (`old | new | output | explanation`). An optional `!` record contains the accepted line, rejected replacement, compiler message fragment and explanation. Match exactly one stripped line per replacement. Keep alternate programs independently runnable.
 - `choose.txt`: three questions per chapter. Each alternative links to a lesson number and explains when to use it. `TASKS` in `book.py` groups the chapters on both front pages.
-- `practice.txt`: one exercise per chapter. `--` separates the supplied header, reference body, faulty body and optional test helper. After `==`, four calls name their expected values. Mark a case `| miss` only if the faulty body fails it. End with two explanations.
+- `practice.txt`: one exercise per chapter. Supply a contract and a `Hint:` line. `--` separates the header, reference body, faulty body and optional test helper. After `==`, four calls name their expected values. For each failing case append ` | ` and the exact observed result, including quotes on strings. End with two explanations.
 
 ## Release checks
 
@@ -19,6 +19,6 @@ Run the commands in the README from the root. `verify.py` compiles independent p
 
 `printbook.py` generates the offline reader, ZIP and editable Typst source, then calls Typst. Set `TYPST_FONT_PATHS` to an existing Ubuntu font directory when needed. `audit.py` checks PDF bounds, links, listings, edits, embedded archive and extracted bytes. Supply page numbers to save previews under `.checks/`. `browser.py` checks source downloads, fragment targets, syntax prompts, answer reveals and phone widths in a script-disabled offline browser.
 
-Edition 5 passed 388 compiler/output checks. The PDF audit covered 276 pages and 4,986 internal link regions. Chrome checked 383 embedded source downloads plus the archive, 150 recall fields and layout at 320, 360, 390, 820 and 1280 pixels.
+Edition 6 adds an independent debugging section after the index. `checkCase` evaluates the learner's expression once. The template exercise deliberately uses a side effect to detect double evaluation. The verifier checks the exact failing values and exit status 1 of each flawed implementation; reference answers must exit 0 silently. Chrome checks predictions, false positives, clearing choices, hints and the answer reveal with scripts disabled.
 
 Language references: [Nim manual](https://nim-lang.org/docs/manual.html), [library index](https://nim-lang.org/docs/lib.html), [memory management](https://nim-lang.org/docs/mm.html), [destructors and moves](https://nim-lang.org/docs/destructors.html). For version-sensitive behavior consult `doc/` and `lib/` in the 2.4.2 distribution used for checks.

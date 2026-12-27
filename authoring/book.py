@@ -1,11 +1,12 @@
 """Single source for the listings, comparisons, exercises and test inputs."""
 from dataclasses import dataclass
+from json import dumps
 from pathlib import Path
 import re
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-NAME = 'nim-v5'
+NAME = 'nim-v6'
 VERSION = '2.4.2'
 
 TASKS = {
@@ -60,6 +61,19 @@ class Lesson:
             yield 'rejected', files(change(self.code, good, bad)), '', message
 
 
+CHECKS = '''var failed = false
+template checkCase(label: string; actual, expected: untyped) =
+  block:
+    let got = actual
+    if got != expected:
+      var shown: string
+      shown.addQuoted(got)
+      echo label, shown
+      failed = true
+
+'''
+
+
 @dataclass
 class Exercise:
     n: int
@@ -73,15 +87,23 @@ class Exercise:
     why: str
     trap: str
     helper: str
+    hint: str
+
+    def failures(self):
+        for i, (call, expected, *wrong) in enumerate(self.tests, 1):
+            if wrong:
+                yield i, call, expected, wrong[0]
 
     def variants(self):
-        checks = self.helper + '\n\n' if self.helper else ''
+        checks = (self.helper + '\n\n' if self.helper else '') + CHECKS
         failures = []
         for i, (call, expected, *wrong) in enumerate(self.tests, 1):
-            checks += f'if {call} != {expected}: echo "case {i}"\n'
+            label = f'case {i}: {call}\n  expected {expected}\n  received '
+            checks += f'checkCase({dumps(label, ensure_ascii=False)},\n          {call}, {expected})\n'
             if wrong:
-                assert wrong == ['miss']
-                failures.append(f'case {i}')
+                assert len(wrong) == 1 and wrong[0] != expected
+                failures.append(label + wrong[0])
+        checks += '\nif failed: quit(QuitFailure)\n'
         assert failures and len(self.tests) == 4
         for name, body, output in [('work', '  {.error: "Write the body".}', ''),
                                    ('answer', self.solution, ''),
@@ -117,14 +139,15 @@ def read_book():
     practice = HERE / 'practice.txt'
     if practice.exists():
         for record in re.split('^@@ ', practice.read_text(encoding='utf8'), flags=re.M)[1:]:
-            head, contract, body = record.strip().split('\n', 2)
+            head, contract, hint, body = record.strip().split('\n', 3)
+            assert hint.startswith('Hint: '), head
             title, link = head.split(' | ')
             program, cases = body.split('\n==\n')
             header, solution, miss, *extra = program.split('\n--\n')
             *calls, why, trap = cases.splitlines()
             exercises.append(Exercise(len(exercises)+1, title, int(link), contract,
                                       header, solution, miss,
-                                      [c.split(' | ') for c in calls], why, trap, ''.join(extra)))
+                                      [c.split(' | ') for c in calls], why, trap, ''.join(extra), hint[6:]))
     return chapters, lessons, exercises
 
 

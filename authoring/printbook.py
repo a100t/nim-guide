@@ -31,7 +31,8 @@ def assemble():
     answers = practice + 1 + len(exercises)
     syntax = answers + len(exercises)
     lookup = syntax + len(chapters)
-    pages = lookup + len(term_pages) - 1
+    repairs = lookup + len(term_pages)
+    pages = repairs + len(exercises)
     defs = dict(edition=NAME, version=VERSION, pages=pages, toc=toc, compare=compare, practice=practice, terms=lookup)
     out = [f'#let {name} = {q(value)}' for name, value in defs.items()]
     out += [f'#set document(title: "Write Nim {VERSION} · {NAME}", date: none)',
@@ -67,6 +68,7 @@ def assemble():
     tag(toc, f'Find a program  ·  {len(lessons)} worked examples', True)
     tag(compare, f'Compare alternatives  ·  {len(chapters)*3} decisions', True)
     tag(practice, f'Write a procedure  ·  {len(exercises)} exercises', True)
+    tag(repairs, f'Debug a program  ·  {len(exercises)} repairs', True)
     tag(syntax, 'Read a line  ·  syntax by chapter', True)
     tag(lookup, f'Find a name  ·  {len(terms)} entries', True)
     for task, ids in TASKS.items():
@@ -112,7 +114,7 @@ def assemble():
             out.append('#cap("Use instead")')
             code(good, False)
         out.append('#rule()')
-        tag(compare+t.chapter, 'Choose  ·  '+choices[chapter][0][0], True)
+        tag(compare+t.chapter, 'Choose  ·  '+chapters[chapter], True)
         tag(toc+chapter//3, 'Chapter index  ·  '+chapters[chapter])
         tag(practice+t.chapter, 'Write  ·  '+exercises[chapter].title)
         tag(start+t.related-1, 'Also  ·  '+lessons[t.related-1].title)
@@ -134,7 +136,8 @@ def assemble():
         tag(compare, 'All decisions', True)
         finish()
     mast('Practice', 'Write the code')
-    explain('Open `practice/01/work.nim` in the extracted example kit. Replace the error pragma with the missing body and run `nim c -r work.nim` from that folder. A passing run is silent. A failed check prints its case number.')
+    explain('Open `practice/01/work.nim` in the extracted kit. Replace the error pragma with your body. Run `nim c -r work.nim` from that folder. A passing run is silent. A failed run reports every mismatch and exits with status 1.')
+    tag(repairs, 'Debug the faulty programs first', True)
     for e in exercises:
         tag(practice+e.n, f'{e.n:02}   {e.title}')
     tag(answers, 'Compare solutions and near misses', True)
@@ -149,21 +152,25 @@ def assemble():
         for i, (call, expected, *_) in enumerate(e.tests, 1):
             code(call, False)
             out.append(f'#output({q(expected)}, label: "Case {i}")')
+        out.append('#bar("Hint")')
+        explain(e.hint)
         tag(start+e.related-1, 'Review  ·  '+lessons[e.related-1].title)
+        tag(repairs+e.n, 'Debug a faulty implementation')
         tag(answers+e.n-1, 'Show solution and near miss', True)
         finish()
     for e in exercises:
         mast(f'Answer  /  {e.n:02}', e.title)
         code(e.header+'\n'+e.solution)
         explain(e.why)
-        out.append('#bar("Near miss · replace the body")')
-        code(e.miss)
+        out.append('#bar("Why the near miss fails")')
+        code(e.miss, False)
         explain(e.trap)
-        for i, (call, expected, *wrong) in enumerate(e.tests, 1):
-            if wrong:
-                code(call, False)
-                out.append(f'#output({q(expected)}, label: "Case {i} needs")')
+        for i, call, expected, wrong in e.failures():
+            code(call, False)
+            out.append(f'#output({q(wrong)}, label: "Case {i} · Got")')
+            out.append(f'#output({q(expected)}, label: "Need")')
         tag(practice+e.n, 'Back to the problem')
+        tag(repairs+e.n, 'Back to the repair')
         tag(practice+e.n+1 if e.n < len(exercises) else practice, 'Next problem' if e.n < len(exercises) else 'All problems')
         finish()
     for i, chapter in enumerate(chapters):
@@ -180,6 +187,28 @@ def assemble():
             rail(lookup+i, min(6, len(term_pages)-i))
         for term, n in entries:
             tag(start+n-1, term)
+        finish()
+    mast('Debug', 'Find the counterexample')
+    assert page == repairs
+    explain('Each listing compiles but breaks its contract. Predict which calls fail, then run `nim c -r miss.nim` in the matching practice folder. Fix the implementation without changing the checks. A passing run prints nothing.')
+    for e in exercises:
+        tag(repairs+e.n, f'{e.n:02}   {e.title}')
+    finish()
+    for e in exercises:
+        mast(f'Debug  /  {e.n:02}', e.title)
+        code(e.header+'\n'+e.miss)
+        explain(e.contract)
+        if e.helper:
+            out.append('#bar("Test helper")')
+            code(e.helper)
+        out.append('#bar("Which cases fail? · run in order")')
+        for i, (call, expected, *_) in enumerate(e.tests, 1):
+            code(call, False)
+            out.append(f'#output({q(expected)}, label: "Need {i}")')
+        explain(f'Run `nim c -r practice/{e.n:02}/miss.nim` from the kit. Compare the first mismatch with your prediction, then check the remaining cases.')
+        tag(answers+e.n-1, 'Compare results and see a repair', True)
+        tag(practice+e.n, 'Write from scratch  ·  hint')
+        tag(repairs, 'All repairs')
         finish()
     assert page == pages
     source = '\n'.join(out) + '\n'

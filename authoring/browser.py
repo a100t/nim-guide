@@ -1,5 +1,6 @@
 """Exercise the file:// reader in a network-disabled, script-disabled browser."""
 from base64 import b64decode
+from collections import Counter
 import os
 from playwright.sync_api import sync_playwright
 from book import ROOT, read_book
@@ -19,7 +20,26 @@ def check():
         downloads = page.locator('a[download][href^="data:text"]').evaluate_all('nodes => nodes.map(a => [a.download, a.href.split(",")[1]])')
         wanted = [(k, source) for t in lessons+exercises for name, files, *_ in t.variants()
                   if name != 'rejected' for k, source in files.items()]
-        assert [(k,b64decode(blob).decode()) for k,blob in downloads] == wanted
+        assert Counter((k,b64decode(blob).decode()) for k,blob in downloads) == Counter(wanted)
+        for e in exercises:
+            panel = page.locator(f'#w{e.n}')
+            panel.locator('.hint summary').click()
+            assert panel.locator('.hint aside').inner_text() == e.hint.replace('`','')
+            panel.locator('.repair > summary').click()
+            assert not panel.locator('.answer pre').is_visible()
+            assert panel.locator('.repair > pre').text_content() == e.header+'\n'+e.miss
+            panel.locator('.report summary').click()
+            assert panel.locator('.report .again').is_visible()
+            for i, *rest in e.failures():
+                panel.locator('.quiz input').nth(i-1).check()
+            assert panel.locator('.report .right').is_visible()
+            assert panel.locator('.trace').all_text_contents() == [
+                f'Expected  {expected}\nReceived  {actual}' for _,_,expected,actual in e.failures()]
+            first_pass = next(i for i,test in enumerate(e.tests) if len(test) == 2)
+            panel.locator('.quiz input').nth(first_pass).check()
+            assert panel.locator('.report .again').is_visible()
+            panel.locator('.quiz button').click()
+            assert not panel.locator('.quiz input:checked').count()
         for w in [320, 360, 390, 820, 1280]:
             page.set_viewport_size({'width':w, 'height':800})
             assert page.evaluate('document.documentElement.scrollWidth') == w, w
@@ -43,7 +63,7 @@ def check():
         assert page.locator('.recall input').count() == len(lessons)
         page.locator('.recall input').first.fill(lessons[0].notes[0][0])
         assert page.locator('.recall .ok').first.is_visible()
-        print(len(downloads), 'source downloads,', len(lessons), 'syntax checks, navigation, reveals and ZIP; 320–1280px offline')
+        print(len(downloads), 'source downloads,', len(lessons), 'syntax checks,', len(exercises), 'debug quizzes, navigation, reveals and ZIP; 320–1280px offline')
         browser.close()
 
 
