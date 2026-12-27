@@ -5,7 +5,7 @@ import re
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-NAME = 'nim-v2'
+NAME = 'nim-v3'
 VERSION = '2.4.2'
 
 
@@ -116,3 +116,19 @@ def read_book():
                                       header, solution, miss,
                                       [c.split(' | ') for c in calls], why, trap, ''.join(extra)))
     return chapters, lessons, exercises
+
+
+def decisions(lessons):
+    rows = []
+    for line in (HERE / 'choose.txt').read_text(encoding='utf8').splitlines():
+        if not line:
+            continue
+        title, a, b = line.split(' | ')
+        pair = []
+        for option in (a, b):
+            n, text = option.split(' ', 1)
+            assert 1 <= int(n) <= len(lessons)
+            pair.append((int(n), text))
+        rows.append((title, pair))
+    assert len(rows)*2 == len(lessons)
+    return [rows[i:i+3] for i in range(0, len(rows), 3)]

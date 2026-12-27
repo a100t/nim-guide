@@ -1,9 +1,7 @@
 """Turn the shared records into a single editable, package-free Typst document."""
 from json import dumps
-from pathlib import Path
-import re
 import subprocess
-from book import NAME, VERSION, ROOT, HERE, files, read_book
+from book import NAME, VERSION, ROOT, HERE, files, read_book, decisions
 from reader import render
 
 
@@ -27,12 +25,14 @@ def assemble():
     term_pages = chunks(terms, 36)
     toc = 2
     start = toc + len(chapters) // 3 + bool(len(chapters) % 3)
-    practice = start + len(lessons)
+    choices = decisions(lessons)
+    compare = start + len(lessons)
+    practice = compare + len(chapters) + 1
     answers = practice + 1 + len(exercises)
     syntax = answers + len(exercises)
     lookup = syntax + len(chapters)
     pages = lookup + len(term_pages) - 1
-    defs = dict(edition=NAME, version=VERSION, pages=pages, toc=toc, practice=practice, terms=lookup)
+    defs = dict(edition=NAME, version=VERSION, pages=pages, toc=toc, compare=compare, practice=practice, terms=lookup)
     out = [f'#let {name} = {q(value)}' for name, value in defs.items()]
     out += [f'#set document(title: "Write Nim {VERSION} · {NAME}", date: none)',
             (HERE / 'layout.typ').read_text(encoding='utf8')]
@@ -67,6 +67,7 @@ def assemble():
         tag(start + 6*i, f'{i+1:02}   {chapter}')
     out.append('#bar("Look up or practice")')
     tag(toc, f'Find a program  ·  {len(lessons)} worked examples', True)
+    tag(compare, f'Compare alternatives  ·  {len(chapters)*3} decisions', True)
     tag(practice, f'Write a procedure  ·  {len(exercises)} exercises', True)
     tag(syntax, 'Read a line  ·  syntax by chapter', True)
     tag(lookup, f'Find a name  ·  {len(terms)} entries', True)
@@ -109,10 +110,25 @@ def assemble():
             out.append('#cap("Use instead")')
             code(good, False)
         out.append('#rule()')
+        tag(compare+t.chapter, 'Choose  ·  '+choices[chapter][0][0], True)
         tag(practice+t.chapter, 'Write  ·  '+exercises[chapter].title)
         tag(start+t.related-1, 'Also  ·  '+lessons[t.related-1].title)
         tag(syntax+chapter, 'Syntax  ·  '+chapters[chapter])
         rail(start + 6*chapter, 6)
+        finish()
+    mast('Decisions', 'Choose an approach')
+    explain('Pick a task, compare the two approaches and follow either link to a complete program.')
+    for i, chapter in enumerate(chapters, 1):
+        tag(compare+i, f'{i:02}   {chapter}')
+    finish()
+    for i, rows in enumerate(choices):
+        mast(f'Choose  /  {i+1:02}', chapters[i])
+        for question, pair in rows:
+            out.append(f'#bar({q(question)})')
+            for n, explanation in pair:
+                tag(start+n-1, lessons[n-1].title)
+                explain(explanation)
+        tag(compare, 'All decisions', True)
         finish()
     mast('Practice', 'Write the code')
     explain('Open `practice/01/work.nim` in the extracted example kit. Replace the error pragma with the missing body and run `nim c -r work.nim` from that folder. A passing run is silent. A failed check prints its case number.')

@@ -39,7 +39,7 @@
   v(4pt)
   rule()
   set text(size: 11.5pt, weight: 680, fill: sea)
-  go(1, "Map"); h(1fr); go(toc, "Index"); h(1fr); go(practice, "Write"); h(1fr); go(terms, "A–Z"); h(1fr)
+  go(1, "Map"); h(1fr); go(toc, "Index"); h(1fr); go(compare, "Choose"); h(1fr); go(practice, "Write"); h(1fr); go(terms, "A–Z"); h(1fr)
   go(calc.max(1, p - 1), "Prev"); h(1fr); go(calc.min(pages, p + 1), "Next"); h(1fr); num(str(p) + "/" + str(pages), dim)
   if p < pages {pagebreak()}
 }

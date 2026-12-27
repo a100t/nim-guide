@@ -1,0 +1,71 @@
+Can the value change? | 1 Bind a runtime snapshot with `let`; use `var` to update the slot. | 79 Use `const` when the compiler must compute the initializer.
+Which branch should win? | 2 Use `if` for overlapping predicates where the first match wins. | 3 Use `case` for separate alternatives of one selector.
+Who advances the cursor? | 4 Use `for` to visit an existing sequence and stop on a sentinel. | 5 Keep a `while` cursor when its final position is itself a result.
+
+How should data leave a call? | 8 Return a named tuple for two new values. | 9 Take a `var` parameter when the caller's existing slot must change.
+Where do the arguments come from? | 10 Use `openArray` to read a buffer the caller already has. | 12 Use `varargs` for a list of separate call-site expressions.
+Does behavior depend on type? | 11 Overload when each type needs a different implementation. | 73 Use a generic procedure when one implementation serves several types.
+
+One state or several? | 14 Store a single enum value for mutually exclusive states. | 15 Use a `set` of enum members for independently selectable rights.
+Which numbers are interchangeable? | 16 Choose `distinct` for units that must not mix implicitly. | 18 Choose a `range` to bound the values of one ordinal domain.
+Which fields always exist? | 13 A plain object keeps the same fields for every instance. | 17 A case object associates different payloads with each tag.
+
+Do slots already exist? | 19 Use `newSeqOfCap` to reserve for later appends. | 24 Use `setLen` to change the count of addressable elements.
+Should the source change? | 22 Write through `mitems` for an in-place update of existing elements. | 23 Make an independent value copy before changing a draft.
+Does a window need to survive? | 10 Pass `toOpenArray` directly to a consumer for a temporary read. | 20 Slice a sequence when the selected values must outlive the call.
+
+What does a missing key mean? | 25 Check `hasKey` when absence and a stored zero must differ. | 27 A `CountTable` supplies zero for an unseen item.
+Does lookup change the table? | 26 Use `mgetOrPut` to obtain or create a writable bucket. | 30 Use `pop` to retrieve an existing value and consume the entry.
+What determines display order? | 28 Iterate an `OrderedTable` to retain first insertion order. | 29 Iterate the source and use a hash set only to suppress repeats.
+
+How many outputs per input? | 31 Use `mapIt` for exactly one result per source item. | 32 Use `filterIt` when a rejected item should disappear.
+Can the traversal end early? | 33 Use a seeded `foldl` to combine every value into one result. | 36 Use `anyIt` or `allIt` for a decision that may finish early.
+Is the data already ordered? | 34 Use a comparator to establish a consistent ranking. | 35 Find duplicate boundaries only after establishing the matching order.
+
+Which delimiter matters? | 37 Limit `split` to one cut when the value can contain separators. | 38 Use `rfind` when the final delimiter introduces the wanted suffix.
+What does a position count? | 41 A string index addresses a byte, suitable for ASCII separators. | 42 Iterate `runes` when one step should consume a UTF-8 code point.
+How fixed is the output shape? | 12 Use `join` for any number of uniformly separated pieces. | 40 Use `fmt` when positions have specific widths or precision.
+
+Must the integer consume the field? | 43 Use `strutils.parseInt` for a complete integer. | 44 Use `parseutils.parseInt` for a numeric prefix followed by a unit.
+Is the grammar fixed? | 45 Use `scanf` with `$.` to enforce an exact small pattern. | 47 Use a CSV parser when quoting can hide separators or line breaks.
+How stable is the schema? | 48 Inspect a `JsonNode` when the shape needs a runtime decision. | 97 Decode a known structure with `jsonTo` and validate its domain.
+
+Does the caller need a reason? | 49 Return an `Option` for an ordinary miss. | 17 Return a case object when each failure needs a payload.
+Where should recovery happen? | 52 Rethrow after adding context when only a caller can decide. | 54 Handle the exception here to meet an empty `raises` list.
+Does the resource have an owner? | 53 Register `defer` for a single local scope. | 60 Use destruction hooks only with a complete value ownership policy.
+
+Do copies share identity? | 13 Copy an object with value fields for independent records. | 55 Copy a `ref` when both paths must observe the same object.
+May a caller assign through the result? | 57 Return `var` to expose a stable writable slot. | 58 Return `lent` to permit inspection through a read-only path.
+Is the previous owner still needed? | 23 Keep an ordinary value copy to preserve the source. | 59 Use a `sink` parameter for a value the callee intends to retain.
+
+Who controls the next step? | 61 Use an inline iterator for direct `for` traversal. | 63 Keep a closure iterator when calls must resume a saved position.
+Which queued item comes first? | 64 Insert at the tail and pop at the head for arrival order. | 66 Use a heap when the next job is the minimum by a priority key.
+Where should a match stop the search? | 4 `break` leaves the innermost loop. | 65 `break search` exits a named block including all nested loops.
+
+What must callbacks remember? | 68 Capture a shared counter for a running history. | 69 Use `capture` to preserve one binding per delayed action.
+How long is the callback? | 71 An arrow works well for a short expression with an inferred input. | 70 Use a trailing `do` block when an API expects a multi-line action.
+Who chooses the implementation? | 67 Pass a predicate when the caller selects a policy. | 72 Use a `method` for selection by the runtime object type.
+
+What connects the inputs? | 73 Use a shared `T` when several positions must agree. | 74 Add a type class to restrict the family of possible types.
+Is the argument a type or a value? | 75 Accept `typedesc` to select a result element type. | 76 Accept a static integer when it determines an array's shape.
+Is an operation required? | 77 A concept rejects a type without the required operation. | 82 Probe with `compiles` when a fallback implementation is useful.
+
+What should the compiler produce? | 79 A `const` initializer computes a value. | 83 A macro constructs syntax that replaces its invocation.
+Should the argument run once? | 80 Bind a template input locally before using it twice. | 81 Accept an `untyped` body to control where the block runs.
+Where does a build choice come from? | 78 Use `when` on a known type for a specialization. | 84 Use `booldefine` for a setting chosen by the build command.
+
+What belongs to the public API? | 87 Export a getter to keep a field private. | 88 Re-export a dependency when clients should use its vocabulary.
+How many names should be visible? | 85 Import the module to access its public interface. | 86 Use `from` for selected names or a module alias for qualification.
+Who should run the example? | 89 Place a public example in `runnableExamples` for documentation. | 90 Run a boundary table as a separate executable check.
+
+Is the input already a path? | 91 Separate options and positional arguments with `getopt`. | 92 Split a filename with `splitFile` to preserve dots in the stem.
+How much input belongs in memory? | 93 Use `readFile` when the entire file is bounded and needed at once. | 95 Iterate `lines` for a running result over a large file.
+What should the test depend on? | 94 A string stream covers line handling without a filesystem. | 96 A temporary directory exercises real open failures and cleanup.
+
+Which way does the conversion run? | 97 Decode an incoming tree into a typed record with `jsonTo`. | 98 Use `toJson` to build a tree and `$` to produce text.
+Which clock answers the question? | 100 Use a UTC instant for an event timestamp. | 102 Use monotonic samples for a local elapsed-time budget.
+Do fractions affect a decision? | 101 Compare durations before discarding fractional seconds. | 6 For a whole number of seconds, use `div` and `mod` for display.
+
+Where is the waiting? | 103 Use `await` at a cooperative suspension point. | 106 Use a worker thread for code that must execute independently.
+What must finish first? | 104 Start independent futures before collecting them with `all`. | 105 Observe completion inside a handler when failure changes the next step.
+How much state must change together? | 107 Use `fetchAdd` for one atomic counter. | 108 Use the same lock around all accesses to a related pair.

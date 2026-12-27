@@ -18,3 +18,14 @@ output{background:#203c54;color:#91f5d6}output:before{content:'OUT  ';color:#ffd
 .line,code{background:#e3eeed;color:#005e57}.line{padding:.6rem .8rem;font-weight:bold}
 aside{border-left:3px solid #e6ae15;padding-left:.85rem}footer,summary{padding:1rem 0}.terms{columns:2 14rem}
 @media(max-width:480px){pre,output{font-size:.83rem;padding:.65rem}main{padding:.8rem}}
+nav{z-index:1}a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #d79100;outline-offset:3px}
+footer{padding:.55rem 0;font-size:.94rem}footer+footer{border-top:1px solid #cddadf}
+.map,.pair{display:grid;gap:.5rem;margin:1rem auto 2rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
+.map a,.pair div{background:#e1eeeb;border-radius:.5rem;padding:.75rem;line-height:1.35}
+.pair p{margin:.6rem 0 0}.pair code{background:transparent}.file{display:flex;justify-content:space-between;font-size:.85em}
+input{display:block;font:1rem/1.4 monospace;width:100%;border:2px solid #486375;padding:.7rem;margin:.4rem 0;border-radius:.5rem}
+.recall span{display:none}.recall label{font-size:.9rem;color:#355165}.recall:has(input:valid) .ok{display:block;color:#00695d;font-weight:700}
+.recall:has(input:invalid:not(:placeholder-shown)) .retry{display:block;color:#803e16}
+summary{padding:.8rem 0}details[open]{padding-bottom:.6rem}section summary{padding-bottom:0}
+article:target small,section:target h3{color:#794806}code{overflow-wrap:anywhere}
+@media(max-width:410px){nav{font-size:.78rem;padding:.9rem .55rem;gap:.25rem}h1{font-size:2.25rem}h2{font-size:1.7rem}}
