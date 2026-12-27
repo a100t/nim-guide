@@ -1,7 +1,9 @@
 """Compare rendered and downloaded content against compiler inputs."""
 from base64 import b64decode
 from zipfile import ZipFile
+from tempfile import TemporaryDirectory
 import re
+import subprocess
 import sys
 import pymupdf as pdf
 from book import ROOT, NAME, read_book, files
@@ -24,6 +26,10 @@ def check():
         assert set(z.namelist()) == set(archive_files)
         for name, source in archive_files.items():
             assert z.read(name) == source.encode(), name
+        if '--replay' in sys.argv:
+            with TemporaryDirectory(dir=ROOT / '.checks') as extracted:
+                z.extractall(extracted)
+                subprocess.run([sys.executable, 'replay.py', '158'], cwd=extracted, check=True, timeout=150)
     pdf_file = pdf.open(ROOT / (NAME + '.pdf'))
     assert len(pdf_file.get_toc()) == len(pdf_file)
     links = 0
@@ -44,6 +50,11 @@ def check():
         displayed = compact(page.get_text())
         for s in [*files(lesson.code).values(), lesson.output, lesson.old, lesson.new, lesson.after]:
             assert compact(s) in displayed, (page.number+1, s, displayed[:500])
+        if lesson.session:
+            for kind, probe in [('examples',False), ('edits',False), ('examples',True)]:
+                rows = lesson.console_rows(kind, probe)
+                panel = ''.join(compact(k.upper()+v) for k,v in rows)
+                assert panel in displayed, (lesson.n, panel)
     practice = start + len(lessons) + len(chapters) + 1
     repairs = len(pdf_file) - len(exercises)
     for e in exercises:

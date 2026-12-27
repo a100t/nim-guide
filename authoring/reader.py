@@ -1,11 +1,12 @@
 import base64
+from json import dumps
 from html import escape as esc
 import re
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 from pygments import highlight
 from pygments.lexers import NimrodLexer
 from pygments.formatters import HtmlFormatter
-from book import ROOT, NAME, VERSION, TASKS, read_book, files, decisions
+from book import ROOT, HERE, NAME, VERSION, TASKS, read_book, files, decisions
 
 
 def contents(lessons, exercises):
@@ -16,6 +17,16 @@ def contents(lessons, exercises):
              'For a debugging exercise, predict which cases fail before running `nim c -r miss.nim`.',
              'A failing program prints the call, expected value and actual result for each mismatch,',
              'then exits with status 1. Fix the implementation. Compare with `answer.nim` last.', '']
+    index += ['## Command-line sessions', '',
+              'Examples 151–162 read real input. Try `python replay.py 151` here, or choose another number.',
+              'The script compiles with Nim, supplies the exact inputs in `cases.json`, and checks both streams and status.',
+              'Each nonempty expected output ends with a line break. The stdin strings are used as supplied.',
+              'To run a command yourself, compile `nim c examples/151/main.nim` and run the binary with one argument, `"Ada Lee"`.',
+              'For piped examples, `input.txt` contains the normal input and `probe.txt` the boundary input.',
+              'For example, in a POSIX shell use `nim c examples/158/main.nim` followed by',
+              '`examples/158/main < examples/158/probe.txt`. On Windows from cmd.exe run',
+              '`examples\\158\\main.exe < examples\\158\\probe.txt` after compilation.', '', '## Programs', '']
+    yield 'replay.py', (HERE / 'replay.py').read_text(encoding='utf8')
     for item in lessons:
         index.append(f'- {item.n:03} {item.title}')
         for kind, sources, output, error in item.variants():
@@ -23,6 +34,12 @@ def contents(lessons, exercises):
             for file, text in sources.items():
                 yield folder + file, text
             yield folder + 'expected.txt', (error or output) + '\n'
+            runs = item.runs(kind)
+            if runs:
+                yield folder + 'cases.json', dumps(runs, ensure_ascii=False, indent=2)+'\n'
+                yield folder + 'input.txt', runs[0]['stdin']
+                if len(runs) > 1:
+                    yield folder + 'probe.txt', runs[1]['stdin']
     index.append('\n## Write\n')
     for item in exercises:
         index.append(f'- {item.n:02} {item.title}')
@@ -60,6 +77,12 @@ def recall(t):
 <input required pattern="{pattern}" placeholder="Type the highlighted fragment" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
 <span class="ok">Matches the example.</span><span class="retry">Keep going · spaces and case count.</span>
 <details><summary>Reveal fragment</summary>{code(piece)}</details></section>'''
+
+
+def console(t, kind, probe=False):
+    rows = ''.join(f'<dt>{label}</dt><dd>{esc(value)}</dd>'
+                   for label,value in t.console_rows(kind, probe))
+    return f'<dl class="console">{rows}</dl>'
 
 
 def debugging(e, miss_download):
@@ -110,14 +133,22 @@ def render():
         out.append(f'<article id="{t.n}"><small>{t.n:03} &nbsp; / &nbsp; {chapters[t.chapter-1]}</small><h2>{t.title}</h2>')
         for name, source in files(t.code).items():
             out.append(f'<div class="file">{download(name,source,name)} {link("c"+str(t.chapter), "Choose ↗")}</div>' + code(source))
-        out.append(f'<output>{esc(t.output)}</output><h4>Read the code</h4>')
+        if t.session:
+            out.append(console(t,'examples'))
+            out.append(f'<p>Arguments are listed separately. The stdin string shows line breaks as <code>\\n</code>. Replay from the ZIP: <code>python replay.py {t.n}</code>.</p>')
+        else:
+            out.append(f'<output>{esc(t.output)}</output>')
+        out.append('<h4>Read the code</h4>')
         for piece, explanation in t.notes:
             out.append(f'<pre class="line">{esc(piece)}</pre><p>{prose(explanation)}</p>')
         out.append(f'<aside>{prose(t.rule)}</aside><h4>Change one line</h4><pre class="line">{esc(t.old)}</pre>')
-        out.append('<small>With</small>' + code(t.new) + f'<details class="predict"><summary>Predict, then reveal output</summary><output>{esc(t.after)}</output><p>{prose(t.why)}</p>')
+        edited = console(t,'edits') if t.session else f'<output>{esc(t.after)}</output>'
+        out.append('<small>With</small>' + code(t.new) + f'<details class="predict"><summary>Predict, then reveal output</summary>{edited}<p>{prose(t.why)}</p>')
         for name, source in list(t.variants())[1][1].items():
             out.append(download(name,source,'Edited '+name))
         out.append('</details>')
+        if t.session:
+            out.append('<h4>Same program, different input</h4>'+console(t,'examples', True)+f'<p>{prose(t.session["why"])}</p>')
         if t.error:
             good, bad, message, note = t.error
             out.append('<h4>Rejected</h4>' + code(bad) + f'<output>{esc(message)}</output><p>{prose(note)}</p><small>Use</small>' + code(good))

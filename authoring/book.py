@@ -1,12 +1,12 @@
 """Single source for the listings, comparisons, exercises and test inputs."""
 from dataclasses import dataclass
-from json import dumps
+from json import dumps, loads
 from pathlib import Path
 import re
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-NAME = 'nim-v6'
+NAME = 'nim-v7'
 VERSION = '2.4.2'
 
 TASKS = {
@@ -16,7 +16,7 @@ TASKS = {
     'Check incoming values': [7, 8, 9, 19, 23],
     'Reuse behavior': [12, 13, 14],
     'Work with the system': [16, 24, 17, 18],
-    'Put the parts together': [25],
+    'Put the parts together': [25, 26, 27],
 }
 
 
@@ -52,6 +52,26 @@ class Lesson:
     after: str
     why: str
     error: list
+    session: dict
+
+    def runs(self, kind):
+        if not self.session or kind == 'rejected':
+            return []
+        s = self.session
+        result = self.output if kind == 'examples' else self.after
+        cases = [dict(args=s['args'], stdin=s['stdin'], stdout=result, stderr=s.get('stderr',''), status=0)]
+        if kind == 'examples':
+            cases.append(s['probe'])
+        return cases
+
+    def console_rows(self, kind, probe=False):
+        run = self.runs(kind)[int(probe)]
+        if kind == 'examples':
+            yield 'Arguments', dumps(run['args'], ensure_ascii=False)
+            yield 'stdin', dumps(run['stdin'], ensure_ascii=False)
+        yield 'stdout', run['stdout'] or '(empty)'
+        yield 'stderr', run['stderr'] or '(empty)'
+        yield 'Exit', str(run['status'])
 
     def variants(self):
         yield 'examples', files(self.code), self.output, ''
@@ -114,6 +134,7 @@ class Exercise:
 
 def read_book():
     chapters, lessons, exercises = [], [], []
+    sessions = loads((HERE / 'sessions.json').read_text(encoding='utf8'))
     for path in sorted(HERE.glob('[0-9]*.txt')):
         chunks = re.split('^# ', path.read_text(encoding='utf8'), flags=re.M)
         for chapter in chunks[1:]:
@@ -133,9 +154,11 @@ def read_book():
                 assert len(problem) in (0, 4) and len(error) <= 1, title
                 item = Lesson(len(lessons)+1, len(chapters), title, terms.split(', '),
                               int(link), code, output.replace('\\n', '\n'), notes, rule,
-                              old, new, after.replace('\\n', '\n'), why, problem)
+                              old, new, after.replace('\\n', '\n'), why, problem,
+                              sessions.pop(str(len(lessons)+1), {}))
                 list(item.variants())
                 lessons.append(item)
+    assert not sessions, sessions
     practice = HERE / 'practice.txt'
     if practice.exists():
         for record in re.split('^@@ ', practice.read_text(encoding='utf8'), flags=re.M)[1:]:

@@ -1,0 +1,62 @@
+{
+  "151": {
+    "args": ["Ada Lee"], "stdin": "",
+    "probe": {"args": ["Ada", "Lee"], "stdin": "", "stdout": "", "stderr": "usage: label NAME", "status": 2},
+    "why": "Two argument slots reach the guard. Quoting the full name at the shell would preserve it as one argument."
+  },
+  "152": {
+    "args": ["--limit:4"], "stdin": "",
+    "probe": {"args": ["--limit:10"], "stdin": "", "stdout": "", "stderr": "use --limit:1..9", "status": 2},
+    "why": "Ten parses as an integer but fails the application's range check. No default result is printed on error."
+  },
+  "153": {
+    "args": [], "stdin": "\n",
+    "probe": {"args": [], "stdin": "", "stdout": "", "stderr": "no record", "status": 1},
+    "why": "Immediately closing the pipe supplies no line at all. This takes the failure branch rather than printing an empty pair of brackets."
+  },
+  "154": {
+    "args": [], "stdin": "oak\n\nelm",
+    "probe": {"args": [], "stdin": "\n\n", "stdout": "", "stderr": "", "status": 0},
+    "why": "Both lines are deliberately skipped. Empty output alone cannot tell a caller whether the program failed."
+  },
+  "155": {
+    "args": [], "stdin": "7\nx\n0\n", "stderr": "rejected: 1",
+    "probe": {"args": [], "stdin": "x\ny\n", "stdout": "", "stderr": "rejected: 2", "status": 1},
+    "why": "The summary still appears on the error stream. With no usable records the command now signals failure."
+  },
+  "156": {
+    "args": ["2"], "stdin": "one\ntwo\nthree\n",
+    "probe": {"args": ["0"], "stdin": "one\n", "stdout": "", "stderr": "", "status": 0},
+    "why": "Zero requests no records. The left operand of the loop condition is false before the read can run."
+  },
+  "157": {
+    "args": [], "stdin": " path = a=b\n",
+    "probe": {"args": [], "stdin": "  =value\n", "stdout": "", "stderr": "empty key", "status": 1},
+    "why": "After trimming the two spaces no key remains. A nonzero delimiter position was not enough."
+  },
+  "158": {
+    "args": [], "stdin": "\"Li, Bo\",7\nKay,8\n",
+    "probe": {"args": [], "stdin": "Kay,8\nAda\n", "stdout": "Kay", "stderr": "invalid CSV row", "status": 1},
+    "why": "The one-column row triggers a width error. Kay was already written; the caller must decide whether to retain that partial output."
+  },
+  "159": {
+    "args": [], "stdin": "{\"qty\":0}\n{\"qty\":12}\n",
+    "probe": {"args": [], "stdin": "{\"qty\":0}\n{\"qty\":\"12\"}\n", "stdout": "0", "stderr": "bad row 2", "status": 1},
+    "why": "A string containing digits is valid JSON but has the wrong type. The earlier zero was valid and has already been printed."
+  },
+  "160": {
+    "args": [], "stdin": " Ada \nADA\nLi\n",
+    "probe": {"args": [], "stdin": "  \n\t\n", "stdout": "", "stderr": "", "status": 0},
+    "why": "Both inputs trim to empty strings. Neither produces a key or an output line."
+  },
+  "161": {
+    "args": [], "stdin": "a\nb\nc\n",
+    "probe": {"args": [], "stdin": "last", "stdout": "last", "stderr": "", "status": 0},
+    "why": "The shorter stream produces one line. The program never fabricates a second row to fill the queue."
+  },
+  "162": {
+    "args": [], "stdin": "4\n3\n",
+    "probe": {"args": [], "stdin": "4\n7\n", "stdout": "", "stderr": "batch rejected", "status": 1},
+    "why": "Four units have already been deducted locally. Seven more would exceed the remaining six, so the command exits before publishing any balance."
+  }
+}

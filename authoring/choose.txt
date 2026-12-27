@@ -97,3 +97,11 @@ Is a filesystem query necessary? | 139 Normalize a path string without accessing
 How long should history last? | 145 Count every occurrence across the full input. | 146 Evict an old item from a deque to maintain a fixed-size window.
 What does a bad input cancel? | 147 Handle failures per row when partial imports are welcome. | 149 Apply changes to a draft when one rejection must cancel the full batch.
 Where should presentation live? | 148 Choose a deterministic report order separately from aggregation. | 150 Let the caller choose display text while a module handles parsing.
+
+What did the caller pass? | 151 Check `paramCount` before using a fixed positional argument. | 152 Parse named settings when arguments carry option names and values.
+What stops the stream? | 153 Use the read result to distinguish an empty record from exhaustion. | 156 Test a quota before reading when input might stay open after the last needed row.
+Where should a message go? | 154 Send report rows to standard output, preserving input line numbers. | 155 Send diagnostics to standard error and use the exit status to communicate success.
+
+What makes a row valid? | 157 Locate a single delimiter and validate both sides when extra separators belong to the value. | 158 Ask a CSV parser to check decoded width when quoted separators are legal.
+Which rows must stay in memory? | 160 Store every distinct key to suppress repeats over the entire input. | 161 Keep a bounded suffix when only the most recent rows matter.
+Can earlier results survive an error? | 159 Emit each validated JSON record immediately if partial success is useful. | 162 Publish only after end of input if one bad row invalidates the entire report.

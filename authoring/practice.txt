@@ -489,3 +489,63 @@ transfer((4, 2), 5) | (4, 2)
 transfer((4, 2), -1) | (4, 2) | (left: 5, right: 1)
 Check both bounds before constructing the new tuple. Returning the original value requires no partial update or undo operation.
 Checking only the available amount allows a negative request to move stock in the opposite direction. The total still balances, so check the individual bins too.
+
+@@ Read up to a quota | 156
+Take at most n lines from a stream. Return how many you consumed. A nonpositive quota must leave the stream untouched. The helper checks which line comes next.
+Hint: When you reach the limit, does the loop evaluate the read operation another time just to decide whether to stop?
+import std/streams
+proc take(s: Stream; n: int): int =
+--
+  var line: string
+  while result < n and s.readLine(line):
+    inc result
+--
+  var line: string
+  while s.readLine(line) and result < n:
+    inc result
+--
+proc checkNext(n: int): string =
+  let s = newStringStream("a\nb\nc\n")
+  defer: s.close()
+  let used = take(s, n)
+  var row: string
+  if not s.readLine(row): row = "end"
+  $used & ":" & row
+==
+checkNext(0) | "0:a" | "0:b"
+checkNext(1) | "1:b" | "1:c"
+checkNext(3) | "3:end"
+checkNext(5) | "3:end"
+Test the quota first so the short circuit protects the caller's next unread record. A zero quota should not even attempt to read.
+The returned count alone would pass all four tests. Putting the read first consumes a record that no loop iteration processes. Inspecting the next record exposes that loss.
+
+@@ Publish only a complete batch | 162
+Start with ten units. Read nonnegative decimal requests using parseInt. Return the final balance as text, or the single word rejected if any field is malformed, negative or too large.
+Hint: A valid first row can be followed by a bad one. Where can you return a balance without committing to it too early?
+import std/strutils
+proc receipt(rows: seq[string]): string =
+--
+  var left = 10
+  for row in rows:
+    try:
+      let n = parseInt(row)
+      if n < 0 or n > left: return "rejected"
+      left -= n
+    except ValueError: return "rejected"
+  $left
+--
+  var left = 10
+  for row in rows:
+    try:
+      let n = parseInt(row)
+      if n < 0 or n > left: return "rejected"
+      left -= n
+    except ValueError: break
+  $left
+==
+receipt(@[]) | "10"
+receipt(@["4", "6"]) | "0"
+receipt(@["4", "?"]) | "rejected" | "6"
+receipt(@["4", "7"]) | "rejected"
+Only successful exhaustion reaches the final conversion to text. Both conversion failure and a debit outside the allowed range leave through the rejection path.
+Breaking the loop treats malformed input as a normal end of file. The returned balance covers only the prefix, which violates the requirement to validate the entire batch.

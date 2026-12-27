@@ -21,6 +21,11 @@ def check():
         wanted = [(k, source) for t in lessons+exercises for name, files, *_ in t.variants()
                   if name != 'rejected' for k, source in files.items()]
         assert Counter((k,b64decode(blob).decode()) for k,blob in downloads) == Counter(wanted)
+        for t in lessons:
+            if t.session:
+                values = page.locator(f'article[id="{t.n}"] .console dd').all_text_contents()
+                assert values == [v for kind, probe in [('examples',False), ('edits',False), ('examples',True)]
+                                  for _,v in t.console_rows(kind, probe)], t.title
         for e in exercises:
             panel = page.locator(f'#w{e.n}')
             panel.locator('.hint summary').click()

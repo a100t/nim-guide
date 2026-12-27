@@ -38,4 +38,6 @@ article:target small,section:target h3{color:#794806}code{overflow-wrap:anywhere
 .quiz:has(.fails input:not(:checked),.passes input:checked) .again{display:block}
 .quiz:has(.fails input:not(:checked),.passes input:checked) .right{display:none}
 .trace{color:#fff;background:#203c54}.hint,.answer,.repair{border-bottom:1px solid #bdcbd2}
+.console{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.55rem .85rem;margin:.5rem 0 1rem;padding:.9rem;border-radius:.6rem;background:#203c54;color:#fff}
+.console dt{font-weight:700;color:#ffdb6b;font-size:.85rem}.console dd{margin:0;font: .94rem/1.4 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:410px){nav{font-size:.78rem;padding:.9rem .55rem;gap:.25rem}h1{font-size:2.25rem}h2{font-size:1.7rem}}

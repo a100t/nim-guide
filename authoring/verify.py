@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import threading
 from book import ROOT, VERSION, read_book
+from replay import check_runs
 
 CACHE = ROOT / '.checks'
 FLAGS = ['--hints:off', '--colors:off', '--parallelBuild:1', '--mm:orc',
@@ -20,8 +21,10 @@ def run(args, cwd):
 
 
 def check(job):
-    version, label, sources, output, rejection = job
+    version, label, sources, output, rejection, sessions = job
     fingerprint = repr((version, FLAGS, label, sources, output, rejection))
+    if sessions:
+        fingerprint += repr(sessions)
     marker = CACHE / sha256(fingerprint.encode()).hexdigest()
     if marker.exists():
         return True
@@ -44,6 +47,12 @@ def check(job):
         elif build.returncode:
             print(f'{label}: compile failed\n{build.stderr}', flush=True)
             return False
+        elif sessions:
+            try:
+                check_runs(exe, tmp, sessions)
+            except ValueError as error:
+                print(f'{label}: {error}', flush=True)
+                return False
         else:
             result = run([str(exe)], tmp)
             status = 1 if label.startswith('miss/') else 0
@@ -61,7 +70,8 @@ def verify():
     CACHE.mkdir(exist_ok=True)
     compiler = (version, shutil.which('nim'), run(['gcc', '--version'], ROOT).stdout)
     _, lessons, exercises = read_book()
-    jobs = [(compiler, f'{kind}/{item.n:03}', sources, output, rejection)
+    jobs = [(compiler, f'{kind}/{item.n:03}', sources, output, rejection,
+             item.runs(kind) if kind in ('examples', 'edits') else [])
             for item in lessons + exercises for kind, sources, output, rejection in item.variants()]
     print(version.splitlines()[0], '·', len(jobs), 'checks', flush=True)
     with ThreadPoolExecutor(max_workers=int(os.environ.get('NIM_JOBS', 2)), thread_name_prefix='verify') as pool:
@@ -70,7 +80,7 @@ def verify():
             ok += passed
             if i % 30 == 0:
                 print(f'{i} checked, {ok} passed', flush=True)
-    print(f'{ok}/{len(jobs)} passed')
+    print(f'{ok}/{len(jobs)} passed; {sum(len(job[-1]) for job in jobs)} command-line invocations in suite')
     if ok != len(jobs):
         raise SystemExit(1)
 

@@ -61,6 +61,10 @@ def assemble():
     def explain(s):
         out.append(prose(s) + '\n')
 
+    def console(t, kind, probe=False):
+        for label, value in t.console_rows(kind, probe):
+            out.append(f'#output({q(value)}, label: {q(label)})')
+
     mast('Nim · ' + VERSION, 'Task map')
     out.append('#hero()')
     assert sorted(sum(TASKS.values(), [])) == list(range(1,len(chapters)+1))
@@ -93,7 +97,11 @@ def assemble():
         for name, source in files(t.code).items():
             out.append(f'#cap({q(name)})')
             code(source.rstrip())
-        out.append(f'#output({q(t.output)})')
+        if t.session:
+            console(t, 'examples')
+            explain(f'Arguments are listed separately. In stdin, `\\n` marks a line break. From the ZIP run `python replay.py {t.n}`.')
+        else:
+            out.append(f'#output({q(t.output)})')
         out.append('#bar("Read the code")')
         for piece, text in t.notes:
             code(piece, False)
@@ -103,8 +111,15 @@ def assemble():
         code(t.old, False)
         out.append('#cap("With")')
         code(t.new)
-        out.append(f'#output({q(t.after)}, label: "Now")')
+        if t.session:
+            console(t, 'edits')
+        else:
+            out.append(f'#output({q(t.after)}, label: "Now")')
         explain(t.why)
+        if t.session:
+            out.append('#bar("Same program, different input")')
+            console(t, 'examples', True)
+            explain(t.session['why'])
         if t.error:
             good, bad, msg, why = t.error
             out.append('#bar("Compiler check · rejected")')

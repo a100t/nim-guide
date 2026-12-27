@@ -1,0 +1,228 @@
+# Write a command-line tool
+@@ Accept exactly one argument | paramCount, paramStr, argument count | 91
+import std/os
+
+if paramCount() != 1:
+  stderr.writeLine "usage: label NAME"
+  quit(2)
+let name = paramStr(1)
+echo "To: ", name
+== To: Ada Lee
+paramCount() != 1 | Count the arguments supplied to the program. The executable itself is not counted. The guard rejects both missing and surplus names.
+paramStr(1) | Command-line indices start at one for user input. Index zero refers to the program. The single argument here contains a space.
+Pass `"Ada Lee"` as one quoted argument in a shell. With an argument vector, supply a single string without adding quote characters. `commandLineParams()` returns a zero-based sequence of just the user arguments.
+echo "To: ", name | echo "From: ", name | From: Ada Lee | Changing the label leaves the space inside the argument intact. The program never splits it into words.
+
+@@ Read a numeric option | long option, option value, exit code | 43
+import std/[parseopt, strutils]
+
+proc usage() {.noreturn.} =
+  stderr.writeLine "use --limit:1..9"
+  quit(2)
+
+var limit = 3
+var p = initOptParser()
+for kind, key, val in p.getopt():
+  if kind != cmdLongOption or key != "limit":
+    usage()
+  try:
+    limit = parseInt(val)
+  except ValueError:
+    usage()
+  if limit notin 1..9: usage()
+echo limit
+== 4
+initOptParser() | With no argument list this parser consumes the program's real options. The token `--limit:4` supplies a long option with key limit and value 4 as text.
+if limit notin 1..9: usage() | Conversion alone does not establish the allowed range. Every occurrence has to be valid. The last accepted one wins and the default survives only when there are none.
+The `noreturn` pragma promises that the diagnostic procedure never returns to the statement after the call. Here it writes a short message to the error stream and terminates the process with the chosen usage status.
+echo limit | echo "limit=", limit | limit=4 | The second spelling is convenient for a person reading a log, but a consumer expecting just an integer would need to change too.
+
+@@ Distinguish a blank line from EOF | stdin, EOF, File.readLine | 94
+var line: string
+if stdin.readLine(line):
+  echo "[", line, "]"
+else:
+  stderr.writeLine "no record"
+  quit(1)
+== []
+stdin.readLine(line) | Ask for one record from the input stream. The boolean tells you whether a record was delivered; the variable receives its text without the line ending.
+echo "[", line, "]" | The first run contains just a newline. The successful read leaves a string of length zero between the brackets.
+Use the boolean overload when end of input is a normal branch. An empty stream and an empty record are different inputs. This program reads only the first record even if more are available.
+echo "[", line, "]" | echo "bytes: ", line.len | bytes: 0 | Counting the returned bytes excludes the newline that made the read successful.
+
+@@ Stream numbered lines | stdin.lines, line numbers, stdout | 95
+var number = 0
+for line in stdin.lines:
+  inc number
+  if line.len == 0: continue
+  stdout.writeLine number, ":", line
+== 1:oak\n3:elm
+for line in stdin.lines: | Consume one line at a time. The loop does not need to store earlier lines and accepts the final unterminated line.
+inc number | Count before filtering. The gap in the output preserves the original row positions, so a reader can find elm on line three.
+`writeLine` appends a line terminator after writing its arguments. A filter that must preserve the exact original byte stream, including the absence of a final newline, needs a different read strategy.
+if line.len == 0: continue | if line.len == 0: break | 1:oak | A blank line now ends the report. The remaining input is never visited.
+
+@@ Keep diagnostics off the data stream | stderr, partial output, quit | 147
+import std/strutils
+
+var kept, bad: int
+for line in stdin.lines:
+  try:
+    let n = parseInt(line)
+    echo n
+    inc kept
+  except ValueError:
+    inc bad
+stderr.writeLine "rejected: ", bad
+if kept == 0: quit(1)
+== 7\n0
+echo n | Only accepted numbers go to standard output. The next program in a pipeline can parse these lines without recognizing diagnostic text.
+if kept == 0: quit(1) | The exit status expresses a policy: at least one usable record counts as success, even if other rows failed. The summary still reports the rejected count.
+Test the two streams independently. Once written, an output row cannot be taken back by exiting with an error. If a consumer requires an all-or-nothing result, stage the output until validation finishes.
+echo n | echo "ok:", n | ok:7\nok:0 | Each accepted record gains a prefix. The rejection count and success policy stay the same.
+
+@@ Stop without an extra read | bounded input, short circuit, input limit | 5
+import std/[os, strutils]
+
+proc run(): int =
+  if paramCount() != 1: return 2
+  var left: int
+  try: left = parseInt(paramStr(1))
+  except ValueError: return 2
+  if left < 0: return 2
+  var line: string
+  while left > 0 and stdin.readLine(line):
+    echo line
+    dec left
+
+let status = run()
+if status != 0:
+  stderr.writeLine "need a count >= 0"
+quit(status)
+== one\ntwo
+left > 0 and stdin.readLine(line) | Check the remaining budget first. Reversing the operands would ask for one more line after the limit was reached, which can block on an open pipe.
+let status = run() | The procedure returns a usage status on invalid input. Its implicit integer result remains zero on success, including an early end of input.
+An explicit procedure boundary lets local cleanup run as the procedure returns. Keep the final process exit in the outer program. A zero limit is valid and consumes no records.
+while left > 0 and stdin.readLine(line): | while left > 1 and stdin.readLine(line): | one | With a limit of two, the new test stops when one slot is still available. The output is short by one record.
+
+# Validate records from a pipe
+@@ Split settings at one delimiter | settings, key validation, split position | 37
+import std/strutils
+
+for line in stdin.lines:
+  let cut = line.find('=')
+  if cut < 0:
+    stderr.writeLine "missing ="
+    quit(1)
+  let key = line[0 ..< cut].strip
+  let value = line.substr(cut + 1).strip
+  if key.len == 0:
+    stderr.writeLine "empty key"
+    quit(1)
+  echo key, ":", value
+== path:a=b
+line.find('=') | Find the first separator once. A negative position means the row has no delimiter. A position of zero means a delimiter exists but there is no key before it.
+line.substr(cut + 1).strip | Start just after the first equals sign. The rest of the row, including further equals signs, belongs to the value. Leading and trailing spaces are discarded.
+Check the normalized key, not just the position of the delimiter. A run of spaces before the equals sign occupies bytes but still produces an empty key.
+let cut = line.find('=') | let cut = line.rfind('=') | path = a:b | The final separator moves part of the intended value into the key. A row with just one equals sign would hide the mistake.
+
+@@ Require a fixed CSV width | CSV columns, readRow width, newFileStream | 47
+import std/[parsecsv, streams]
+
+proc report(): int =
+  var p: CsvParser
+  p.open(newFileStream(stdin), "input")
+  defer: p.close()
+  try:
+    while p.readRow(2):
+      echo p.row[0]
+  except CsvError:
+    stderr.writeLine "invalid CSV row"
+    return 1
+
+quit(report())
+== Li, Bo\nKay
+newFileStream(stdin) | Adapt the open standard input file to the stream API used by the CSV parser. The parser owns this stream for the rest of the report. Closing it also closes that input.
+while p.readRow(2): | Ask the parser to require exactly two decoded columns on each row. The quoted comma in the first name is part of the first field.
+The handler covers malformed CSV as well as a wrong field count. It returns from the procedure so the registered cleanup runs before the process exits. An earlier valid record may already have reached the output.
+echo p.row[0] | echo p.row[1] | 7\n8 | Column one in zero-based indexing is the second decoded field. Both outputs are still strings.
+
+@@ Enforce a JSON Lines schema | JSON Lines, JInt, JsonParsingError | 48
+import std/json
+
+proc report(): int =
+  var row = 0
+  for line in stdin.lines:
+    inc row
+    try:
+      let doc = parseJson(line)
+      let qty = doc{"qty"}
+      if qty != nil and qty.kind == JInt:
+        echo qty.getInt
+        continue
+    except JsonParsingError: discard
+    stderr.writeLine "bad row ", row
+    return 1
+
+quit(report())
+== 0\n12
+let doc = parseJson(line) | Decode one complete JSON value per input line. A syntax error takes the handler. Valid JSON still has to satisfy the expected shape.
+if qty != nil and qty.kind == JInt: | Accept an integer, including zero. A missing member, a JSON null and a quoted number do not meet the contract.
+The `continue` marks the only success path. Both parser failures and wrong shapes reach the same line-number diagnostic. Each accepted line is emitted immediately; later failure does not retract it.
+echo qty.getInt | echo "qty=", qty.getInt | qty=0\nqty=12 | Adding a field name is a presentation decision. It changes neither decoding nor validation.
+
+@@ Deduplicate after normalization | canonical key, first spelling, case folding | 29
+import std/[sets, strutils]
+
+var seen = initHashSet[string]()
+for raw in stdin.lines:
+  let name = raw.strip
+  if name.len == 0: continue
+  let key = name.toLowerAscii
+  if not seen.containsOrIncl(key):
+    echo name
+== Ada\nLi
+let key = name.toLowerAscii | Compute a lookup spelling separately from the text to print. The comparison ignores ASCII case and surrounding whitespace, while the first display spelling survives.
+if not seen.containsOrIncl(key): | Remember each key as it arrives. Print only when the key was previously absent. Output order comes from the input stream, not hash traversal.
+The set grows with distinct keys. This is deliberately an ASCII policy, not a general Unicode equivalence rule. A file containing only blank records is a successful empty report.
+let key = name.toLowerAscii | let key = name | Ada\nADA\nLi | The uppercase spelling is no longer a duplicate. Trimming still removes surrounding spaces.
+
+@@ Keep the most recent records | tail buffer, bounded queue, popFirst | 64
+import std/deques
+
+const capacity = 2
+var recent = initDeque[string]()
+for line in stdin.lines:
+  if recent.len == capacity:
+    discard recent.popFirst()
+  recent.addLast line
+for line in recent.items:
+  echo line
+== b\nc
+if recent.len == capacity: | Make room before appending. With a positive capacity the equality test ensures the queue is nonempty before removal.
+for line in recent.items: | Wait until end of input to know which lines are last. Iteration visits the retained suffix from oldest to newest without consuming it.
+This bounds the number of retained rows, not their byte count. A single row can still be large. If the capacity comes from a user, handle zero or negative values before the loop.
+const capacity = 2 | const capacity = 1 | c | Every arrival after the first evicts its predecessor. The final record is the only survivor.
+
+@@ Commit a complete order batch | batch validation, staged output, stream transaction | 149
+import std/strutils
+
+proc fill(stock: int): int =
+  var left = stock
+  for line in stdin.lines:
+    var n: int
+    try: n = parseInt(line)
+    except ValueError: return 1
+    if n < 0 or n > left: return 1
+    left -= n
+  echo "left=", left
+
+let status = fill(10)
+if status != 0:
+  stderr.writeLine "batch rejected"
+quit(status)
+== left=3
+if n < 0 or n > left: return 1 | Check each request against the running balance. An accepted debit never takes the remaining count below zero. No growing list of requests is required.
+echo "left=", left | Publish a result only after every input record has passed. Earlier subtractions affect a local variable that is discarded on the failure path.
+Moving the write below the loop gives this report an all-or-nothing validation policy. The same technique cannot roll back external writes that a procedure already performed inside the loop.
+let status = fill(10) | let status = fill(7) | left=0 | An exact fit is valid. The command still emits a successful result even when there is no stock left.
