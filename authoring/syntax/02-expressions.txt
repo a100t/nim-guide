@@ -1,0 +1,82 @@
+Expressions & calls
+@@ Arithmetic | div · mod · / · +% · unary minus
+? Take the integer quotient of 7 and 2. | div truncates toward zero. It is a word operator.
+let q = 7 «div» 2
+? Take the integer remainder. | mod is the remainder operator, not the percent sign.
+let r = 7 «mod» 2
+? Divide 7 by 2 for a floating result. | A slash selects floating division here.
+let f: float = 7 «/» 2
+? Use wrapping signed addition. | The percent sign is part of the operator token.
+let w = high(int) «+%» 1
+? Negate the sum of q and r. | Parenthesize the whole operand of the prefix minus.
+let n = «-(q + r)»
+! 1 | // | Two slashes do not spell integer division in the system module.
+
+@@ Boolean expressions | == · != · not · and · or · xor
+? Test two integers for equality. | Double equals compares; single equals assigns.
+let a = 2 «==» 2
+? Test them for inequality. | An exclamation mark followed by equals is one token.
+let b = 2 «!=» 3
+? Negate b and require a as well. | Prefix not binds to b before and combines the results.
+let c = a «and not» b
+? Accept either a or b, including both. | Boolean or skips its right side if the left side is true.
+let d = a «or» b
+? Accept exactly one of a and b. | xor on bool is true when the operands differ.
+let e = a «xor» b
+! 3 | && ! | The built-in logical operators are words.
+
+@@ Bits and shifts | shl · shr · bitwise and · bitwise or · bitwise xor
+? Shift an unsigned byte left three bits. | shl shifts left. The first operand determines the result width.
+let a = 1'u8 «shl» 3
+? Shift a right one bit. | shr fills high bits with zero for this unsigned operand.
+let b = a «shr» 1
+? Keep the low four bits of a. | With integer operands, and is bitwise.
+let c = a «and» 0x0F'u8
+? Combine the set bits of a and b. | Integer or is the bitwise union.
+let d = a «or» b
+? Toggle bit zero in d. | xor flips each position selected by the mask.
+let e = d «xor» 1'u8
+
+@@ Strings and updates | $ · & · += · *= · inc
+? Convert 12 to text using the prefix operator. | A dollar sign selects the string conversion overload.
+let digits = «$»12
+? Concatenate x and digits. | An ampersand joins strings.
+let s = "x" «&» digits
+? Increase n by three using compound assignment. | The operator and equals sign form a single token.
+var n = 2
+n «+=» 3
+? Double n in place. | The left side must name a writable location.
+n «*=» 2
+? Increment n by two with a command-style call. | inc is callable. The comma separates the amount from its destination.
+«inc n, 2»
+! 2 | + | String concatenation uses the ampersand overload.
+
+@@ Grouping and layout | parentheses · continuation · semicolon · trailing comma · block expression
+? Multiply the sum of 1 and 2 by 3. | Parentheses override multiplication precedence.
+let a = «(1 + 2)» * 3
+? Continue an addition on the next indented line. | Leave the infix operator at the end of the unfinished line.
+let b = 1 «+»
+  2
+? Separate two assignments on one line. | Semicolons separate statements without a newline.
+var x, y: int
+x = 1«;» y = 2
+? Keep a trailing comma in the array literal. | The last comma is permitted before the closing bracket.
+let xs = [x, y«,»]
+? Use a local statement block as an initializer. | The last expression supplies the value; names inside stay local.
+let z = «block:»
+  let t = x + y
+  t * t
+
+@@ Call forms | call · command · UFCS · named argument · operator call
+? Call f with arguments 1 and 2 in parentheses. | The opening parenthesis touches the callee. A space can start command syntax.
+func f(x, y: int): int = x + y
+let a = f«(1, 2)»
+? Call echo with 1 and 2 as a command statement. | Command syntax still uses a comma between arguments. Use parentheses for a multi-argument call inside an initializer.
+«echo 1, 2»
+? Put a in the first argument position with dot syntax. | a.f(2) rewrites to f(a, 2).
+let c = «a.f(2)»
+? Pass y first and x second, both by name. | Named call arguments use equals, not the colon of an object field.
+let d = f(«y = 2, x = 1»)
+? Call the plus operator like an ordinary routine. | Backticks turn the operator into a routine name.
+let e = «`+`»(a, c)
+! 4 | y: 2, x: 1 | Colons do not name ordinary procedure arguments.

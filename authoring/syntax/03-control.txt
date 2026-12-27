@@ -1,0 +1,111 @@
+Control flow
+@@ Branches as values | if · elif · else · if expression · when
+? Start a statement branch testing n below zero. | A colon ends the condition. The body starts one indentation level deeper.
+var n = 3
+«if n < 0:»
+  n = -n
+? Add a second condition for zero to this branch. | elif is one keyword and aligns with if.
+if n > 0: inc n
+«elif» n == 0: n = 1
+? Add an unconditional final arm. | else takes a colon without a condition.
+if n < 2: n = 2
+«else:» dec n
+? Bind a to 1 for positive n and 0 otherwise. | A value-producing if needs an else and compatible branch values.
+let a = «if n > 0: 1 else: 0»
+? Select a branch at compile time if int is eight bytes. | when requires a compile-time condition.
+«when» sizeof(int) == 8:
+  const bits = 64
+else:
+  const bits = 32
+! 2 | else if | A second condition uses elif, without a space.
+
+@@ Case arms | case · of · case expression · ranges · multiple labels
+? Select on n using a case statement. | The selector follows case. The arms align with the case header.
+let n = 2
+«case n»
+of 0: discard
+else: discard
+? Give zero and two a shared arm. | Commas separate labels. Each arm has a single colon.
+case n
+of «0, 2»: discard
+else: discard
+? Match all integers from 1 through 4. | Both endpoints of a double-dot label are included.
+case n
+of «1..4»: discard
+else: discard
+? Bind s to a case expression selecting n. | Each selected arm supplies the value after its colon.
+let s = «case n»
+  of 0: "a"
+  else: "b"
+? Finish the exhaustive boolean case. | Both bool values are covered, so there is no fallback.
+case n > 1
+of false: discard
+«of true:» discard
+! 2 | 0, 0 | The labels in a case must be distinct.
+
+@@ Loop headers | for · .. · ..< · countup · countdown · while
+? Iterate i from 0 through 3, inclusive. | The two-dot range includes the upper endpoint.
+for i in «0..3»: discard
+? Iterate i from 0 up to but excluding 3. | The less-than sign belongs to the range operator.
+for i in «0 ..< 3»: discard
+? Step upward from 1 through 7 by 2. | The third argument of countup is the step size.
+for i in «countup(1, 7, 2)»: discard
+? Step downward from 7 through 1 by 2. | Use a positive step size with countdown.
+for i in «countdown(7, 1, 2)»: discard
+? Repeat while n is nonzero. | The condition is a bool. There is no implicit integer truth test.
+var n = 3
+«while n != 0:»
+  dec n
+! 5 | while n: | An int cannot serve as a bool here.
+
+@@ Loop bindings | items · pairs · mitems · mpairs · tuple loop
+? Bind one element to x. | A single loop variable requests items for an ordinary sequence.
+var xs = @[3, 4]
+for «x» in xs: discard x
+? Bind the index i and value x. | Two separate names request pairs, with the index first.
+for «i, x» in xs: discard i + x
+? Bind a writable x using dot syntax. | mitems yields the actual variable slots.
+for x in xs.«mitems»: inc x
+? Bind index and writable element using dot syntax. | mpairs yields both the position and a mutable element.
+for i, x in xs.«mpairs»: x += i
+? Destructure each tuple element into a and b. | Parentheses make this one pattern. Without them the loop asks for index and item.
+let ts = [(1, 2), (3, 4)]
+for «(a, b)» in ts: discard a + b
+! 3 | items | An items binding cannot be passed to inc as a variable.
+
+@@ Exits and labels | break · continue · block · return · discard
+? Skip just this iteration when i is 1. | continue resumes at the next iteration of the innermost loop.
+for i in 0..2:
+  if i == 1: «continue»
+  echo i
+? Leave the innermost loop unconditionally. | A bare break exits one loop or block.
+while true:
+  «break»
+? Exit the enclosing block named outer. | Give the block a name before its colon. Refer to it without a colon after break.
+block outer:
+  for i in 0..2:
+    «break outer»
+? Leave f immediately with the value 1. | return accepts an expression in a value-returning routine.
+func f(): int =
+  «return 1»
+? Ignore the result of f explicitly. | discard by itself also fills an otherwise empty body.
+«discard» f()
+! 3 | break inner | The label on break must name an enclosing block.
+
+@@ Exceptions and cleanup | try · except · as · raise · finally · defer
+? Construct a ValueError with message x and raise it. | raise takes an exception reference; newException constructs one.
+proc fail() =
+  raise «newException(ValueError, "x")»
+? Catch ValueError and bind the exception as e. | The bound exception is available in that handler.
+try: fail()
+«except ValueError as e:» echo e.msg
+? Catch either ValueError or IOError with one arm. | Separate exception types by a comma.
+try: fail()
+except «ValueError, IOError»: discard
+? Add the arm that runs when leaving the try. | finally aligns with try; it takes no exception type.
+try: discard
+«finally:» discard
+? Schedule a statement at scope exit. | Defer attaches to the enclosing scope at the point execution reaches it.
+proc p() =
+  «defer:» echo 2
+  echo 1

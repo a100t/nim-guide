@@ -1,0 +1,47 @@
+Declarations and calls
+: | Type annotations | 1.2 25.2 27.2
+: | Fields and bodies | 19.3 32.2 13.1
+= | Binding, default, definition | 1.1 25.4 25.1
+= | Assignment and named call | 1.3 12.4 48.5
+; | Statements and parameter groups | 11.3 25.3 41.3
+, | Group, destructure, singleton | 1.5 2.4 19.4
+
+Brackets and braces
+() | Call, group, tuple | 12.1 11.1 19.1
+[] | Type arguments | 21.3 37.2 38.3
+[] | Index or dereference | 22.1 36.4 36.5
+[] | Array or sequence literal | 20.3 21.1 21.2
+{} | Sets and pragmas | 23.2 57.1 58.1
+<> | Comparisons and bounds | 13.1 15.2 22.3
+
+Operators in context
+* | Export or multiplication | 56.1 56.2 11.1
+* | Intersection or multiplication | 23.5 10.4
+& | Concatenation | 10.2
+$ | Convert or define conversion | 10.1 29.4 47.4
+@ | Sequence construction | 21.1 21.2 22.4
+% | Wrapping addition vs remainder | 7.4 7.2
+
+Ranges and dots
+.. | Inclusive range | 15.1 20.2 23.2
+..< | Half-open range | 15.2 22.3
+^ | Index from the end | 22.1 22.3
+. | Field, member, call | 32.3 31.2 12.3
+{. .} | Pragmas on types and procedures | 31.5 45.4 57.2
+.. | Slice access and replacement | 22.2 22.4 24.3
+
+Quoting and literal prefixes
+' | Character or numeric suffix | 5.1 3.5 4.2
+" | String delimiters | 5.2 5.4 5.5
+` | Identifier, operator, splice | 6.1 12.5 54.2
+_ | Ignore, group digits, join words | 2.5 3.4 6.2
+# | Comments and documentation | 6.3 6.4 6.5
+0 | Number bases | 3.1 3.2 3.3
+
+Arrows and callable types
+-> | Procedure type or do result | 46.2 45.5
+=> | Lambda body | 46.3 46.4 46.5
+: | Procedure type and result | 43.1 44.1 45.4
+() | Make, invoke, pass | 44.2 44.3 44.5
+[]= | Indexed assignment | 48.1 48.2 48.3
+| | Alternatives in a type class | 39.2 39.3

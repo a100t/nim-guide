@@ -1,0 +1,97 @@
+Objects & indirection
+@@ Enumerations | enum · pure enum · ord · enum value · explicit ordinal
+? Declare Day with two values mon and tue. | Members follow enum without braces or a colon.
+type Day = «enum mon, tue»
+? Qualify the member tue with its type. | A dot separates the type name from the member.
+let d = «Day.tue»
+? Get the ordinal number of d. | ord is a call. An implicit first enum member has ordinal zero.
+let n = «ord(d)»
+? Start explicit ordinal values at 4. | The assigned ordinal follows equals. The next member continues from it.
+type Code = enum lowCode «= 4», highCode
+? Put the pure pragma on the type name. | For a type declaration the pragma precedes the equals sign.
+type Axis «{.pure.}» = enum x, y
+let a = Axis.x
+
+@@ Value objects | object · field · constructor · field default · dot assignment
+? Define Point as an object type. | The indented suite after object declares fields without let or var.
+type Point = «object»
+  x, y: int
+? Construct Point with x set to 1 and y set to 2. | Constructor entries use field colon value, with a space after the colon.
+var p = Point(«x: 1, y: 2»)
+? Access the y field with dot syntax. | A field access needs no call parentheses.
+let a = «p.y»
+? Assign 5 to the x field. | A writable object allows assignment to its fields.
+«p.x = 5»
+? Give field n an integer default of 3. | The field default belongs inside the object declaration.
+type Box = object
+  «n: int = 3»
+let b = Box()
+! 2 | x = 1, y = 2 | Constructor fields take colons. Ordinary named procedure arguments take equals signs.
+
+@@ References | ref object · ref · nil · new · dereference
+? Declare a recursive reference object Node. | The name is in scope in its own fields. The link has type Node, already a reference.
+type Node = «ref object»
+  n: int
+  link: Node
+? Construct a node with n equal to 1. | The constructor yields a managed reference. The omitted reference field starts at nil.
+let p = «Node(n: 1)»
+? Test the link against the empty reference literal. | nil is a literal. A reference itself is not a boolean condition.
+let empty = p.link == «nil»
+? Declare a reference to an integer. | ref can qualify a non-object type as well.
+var q: «ref int»
+? Allocate the integer through q. | new initializes the reference variable. Empty brackets dereference the resulting reference.
+«new(q)»
+q[] = 4
+! 3 | null | Nim spells its empty reference literal nil.
+
+@@ Variant objects | case object · discriminant · case field · object branch · variant construction
+? Indent two declarations under one type keyword. | All declarations in a type section align beneath the keyword.
+«type»
+  Kind = enum number, letter
+  Value = object
+    case k: Kind
+    of number: n: int
+    of letter: c: char
+? Select the integer branch and initialize n. | A variant constructor supplies the tag and the matching payload together.
+let a = Value(«k: number, n: 4»)
+? Construct the other branch with lowercase b. | Only the field belonging to the selected tag is present.
+let b = Value(«k: letter, c: 'b'»)
+? Select on the tag k of a. | A case statement on the tag selects which payload can be accessed.
+«case a.k»
+of number: echo a.n
+of letter: echo a.c
+? Declare a boolean discriminator named ok inside an object. | A case field uses a name and type. The variant arms align with case.
+type Flag = object
+  «case ok: bool»
+  of true: n: int
+  of false: discard
+! 2 | k: letter, n: 4 | The named field n does not belong to the letter branch.
+
+@@ Inheritance and methods | RootObj · object of · method · base · of operator
+? Start a reference hierarchy rooted at RootObj. | The base of an inheritable object follows of.
+type A = ref object «of RootObj»
+? Derive reference type B from A. | The child uses the parent's type name after of.
+type B = «ref object of A»
+? Define a base method on A with the base pragma. | method is the dynamic dispatch declaration keyword. The pragma follows the return type.
+method val(x: A): int «{.base.}» = 0
+? Override val with a B parameter. | Keep the method name and return type. Narrow the dispatch parameter type.
+«method val(x: B): int» = 1
+? Test whether the object referenced by a is a B. | In expression position of checks the dynamic object type.
+let a: A = B()
+let ok = a «of» B
+
+@@ Pointer syntax | ptr · addr · [] · pointer · ptr array
+? Declare p as a pointer to int. | ptr precedes the pointed-to type. It does not allocate storage.
+var n = 4
+var p: «ptr int»
+? Take the address of n with prefix syntax. | addr takes the address of a location. The location here outlives the uses of p.
+p = «addr n»
+? Assign 5 through p. | Dereference with empty brackets on the left of the assignment.
+«p[]» = 5
+? Copy the integer reached through p. | The same empty brackets on the right read the target.
+let v = «p[]»
+? Point to the array, dereference it and select slot 1. | The first brackets dereference; the second pair index the resulting array.
+var a = [2, 4]
+let q: ptr array[2, int] = addr a
+let b = «q[][1]»
+! 3 | p | The variable p stores a pointer. The integer belongs in p[].

@@ -1,0 +1,89 @@
+Routine syntax
+@@ Parameter lists | proc · func · default parameter · parameter groups · void
+? Declare a zero-argument procedure p with an empty body. | A procedure without a result type has no value to return. The body follows equals.
+«proc p() = discard»
+? Declare two int parameters x and y sharing a type. | One colon after both names specifies their type.
+func add(«x, y: int»): int = x + y
+? Separate the string parameter from an integer group with a semicolon. | A semicolon makes the boundary between parameter groups explicit.
+proc f(s: string«;» a, b: int) = discard
+? Give n an explicit int type and a default of 1. | The default follows the parameter type, inside the parentheses.
+func g(«n: int = 1»): int = n
+? Infer the type of n from a default of 2. | An explicit type may be omitted when the default supplies it.
+func h(«n = 2»): int = n
+! 2 | x: y: int | Declare a group as names separated by commas before the shared colon.
+
+@@ Return forms | result · implicit return · early return · try expression · discard
+? Supply the return type int after the parameter list. | A final expression of that type becomes the result.
+func a(x: int)«: int» = x + 1
+? Assign the implicit result variable. | Nim provides result inside a routine with a return type.
+func b(x: int): int =
+  «result» = x + 1
+? Immediately return x on the negative branch. | An explicit return can precede other statements at the same indentation.
+func c(x: int): int =
+  if x < 0: «return x»
+  x + 1
+? Return the current result without writing another expression. | Bare return exits with the existing result, including its default value.
+func d(x: int): int =
+  if x < 0: «return»
+  result = x
+? Use try as an expression returning an int. | The normal path and the matching handler each supply an expression.
+proc e(): int =
+  «try:» a(1)
+  except ValueError: 0
+
+@@ Parameter and result modes | var parameter · var result · lent · sink · openArray
+? Accept x as a writable integer slot. | var precedes the type on the right of the parameter colon.
+proc bump(x: «var int») = inc x
+? Return a writable slot from x. | var after the result colon describes a location the caller can assign through.
+proc slot(x: var int): «var int» = x
+? Borrow a string for reading as the return type. | lent qualifies the result type. The expression refers to the parameter's storage.
+proc view(x: string): «lent string» = x
+? Accept a string as a sink parameter. | sink belongs on the type, not before the parameter name.
+proc take(x: «sink string») = discard
+? Accept either an array or sequence of int. | The element type goes inside brackets after openArray.
+func size(xs: «openArray[int]»): int = xs.len
+! 1 | int | Without var the integer parameter cannot be incremented.
+
+@@ Headers and overloads | forward declaration · overload · routine header · named call · definition
+? Forward-declare f with one int argument and an int result. | The header ends after the result type. There is no equals sign yet.
+«func f(x: int): int»
+? Call the forward-declared function from g. | A forward declaration introduces a callable signature before its body.
+func g(x: int): int = «f(x)»
+? Supply the missing definition by repeating the same header. | The parameter names, types and return type match the earlier declaration.
+«func f(x: int): int =» x
+? Overload f with a string parameter named x. | A different input type distinguishes this declaration from the int overload.
+func f(«x: string»): int = x.len
+? Call the string overload with a named argument x set to the empty string. | The supplied argument type selects the overload.
+let n = «f(x = "")»
+! 4 | x: int | Repeating a signature that already has a body creates a redefinition.
+
+@@ Variable argument lists | varargs · varargs converter · discardable · discard call · array argument
+? Accept zero or more integer arguments under the name xs. | varargs groups the trailing arguments as an array-like parameter.
+func count(xs: «varargs[int]»): int = xs.len
+? Supply three separate arguments. | Commas at this level separate elements collected by varargs.
+let a = count(«1, 2, 3»)
+? Supply an existing array as the argument list. | A compatible array can supply the entire list in one expression.
+let b = count(«[4, 5]»)
+? Use the dollar operator to convert arguments to strings. | The second varargs parameter names the converter. Backticks quote the operator.
+proc show(xs: varargs[string, «`$`»]) = discard
+show(1, "x", true)
+? Allow a call whose result is ignored. | A declaration pragma follows the result type and precedes equals.
+proc value(): int «{.discardable.}» = 1
+value()
+
+@@ Iterators | iterator · yield · tuple yield · inline iterator · closure iterator
+? Declare an iterator named two yielding int values. | The result annotation names the type of each yielded element.
+«iterator two(): int =»
+  yield 1
+  yield 2
+? Traverse the iterator by calling it in a loop header. | The loop supplies the body to execute at each yield.
+for n in «two()»: discard n
+? Yield a pair with elements 1 and 2. | A tuple is one yielded value with two components.
+iterator pair(): (int, int) =
+  «yield (1, 2)»
+? Bind that iterator's outputs as x and y. | A tuple-yielding iterator supports two loop bindings.
+for «x, y» in pair(): discard x + y
+? Give the iterator a resumable closure calling convention. | The closure pragma follows the element type, before the body.
+iterator steps(): int «{.closure.}» =
+  yield 1
+! 3 | return (1, 2) | An iterator produces an element with yield, not return followed by a value.

@@ -1,0 +1,97 @@
+Imports & pragmas
+@@ Imports | import · from · as · grouped imports · except import
+? Import the math module with an explicit standard-library prefix. | The slash separates the module path components.
+«import std/math»
+? Import only strip into unqualified scope from strutils. | The module name comes between from and import.
+«from std/strutils import strip»
+let s = strip(" x ")
+? Alias the options module as opt. | as introduces the module alias used before a qualification dot.
+import std/options «as opt»
+let n = opt.some(2)
+? Group tables and sets under the std prefix in that order. | One slash and a bracket list share the prefix.
+import std/«[tables, sets]»
+? Exclude sort from an import of algorithm. | The import exception follows the complete module path.
+import std/algorithm «except sort»
+! 4 | (tables, sets) | A group of modules uses square brackets.
+
+@@ Export markers | * · exported field · export · isMainModule
+? Export a type named T. | The star is attached to the declared name, before the equals sign.
+type «T*» = object
+  x: int
+? Expose field y on the exported object U. | Exporting a type does not by itself export its fields.
+type U* = object
+  «y*»: int
+? Export a routine named get. | The marker goes before the parameter list. This module can access the unexported x field.
+func «get*»(t: T): int = t.x
+? Re-export the imported module options. | export takes the module name without an additional star.
+import std/options
+«export options»
+? Compile this branch only for the entry module. | isMainModule is a compile-time boolean. It takes no parentheses.
+«when isMainModule:»
+  discard
+! 2 | *y | The export marker follows the identifier.
+
+@@ Pragmas | {. .} · inline · noinline · push · pop · custom pragma
+? Place an inline pragma on f. | A pragma is delimited by brace-dot and dot-brace, after the signature here.
+func f(x: int): int «{.inline.}» = x
+? Combine noinline and discardable in one pragma list. | Separate entries by commas inside a single delimiter pair.
+proc g(): int «{.noinline, discardable.}» = 2
+g()
+? Push the inline pragma for the following declaration. | A standalone pragma can change the settings of a declaration region.
+«{.push inline.}»
+func h(): int = 3
+{.pop.}
+? Restore the previous pragma settings. | pop closes one matching push. Both are standalone pragmas.
+{.push checks: on.}
+proc p() = discard
+«{.pop.}»
+? Declare a zero-argument custom annotation called mark. | A pragma template declares the annotation name, without a body.
+template mark «{.pragma.}»
+proc q() {.mark.} = discard
+! 1 | {inline} | Braces without the two inner dots do not delimit a pragma.
+
+@@ Effect annotations | raises · noSideEffect · gcsafe · noreturn · effects
+? Declare that no tracked exception escapes. | The raises list is inside the pragma. An empty list uses square brackets.
+proc p() «{.raises: [].}» = discard
+? List ValueError and IOError as permitted exceptions. | The names inside the list are exception types, not instances.
+proc q() {.raises: «[ValueError, IOError]».} =
+  raise newException(ValueError, "x")
+? Give a proc the no-side-effect restriction explicitly. | func is the shorter declaration keyword for this effect restriction.
+proc f(x: int): int «{.noSideEffect.}» = x
+? Require a GC-safe callback type. | The pragma after the inner signature describes procedure values of that type.
+type Action = proc() «{.gcsafe.}»
+? Mark stop as never returning normally. | The pragma name is one word. The body here always raises.
+proc stop() «{.noreturn.}» =
+  raise newException(ValueError, "x")
+! 2 | [] | The body raises ValueError, so an empty raises list fails the effect check.
+
+@@ Foreign declaration forms | importc · exportc · cdecl · cstring · header
+? Declare a C-compatible integer variable. | cint is the type spelling for a C int, independent of the width of Nim int.
+var x: «cint»
+? Declare a type alias for a C string pointer. | cstring is distinct from the ordinary Nim string type.
+type S = «cstring»
+? Give a procedure type the C calling convention. | cdecl is an entry in the procedure type's pragma list.
+type CFn = proc(x: cint): cint «{.cdecl.}»
+? Import abs under the Nim name cAbs. | An imported declaration ends with the pragma and has no Nim body. header names the foreign declaration header.
+proc cAbs(x: cint): cint
+  {.«importc: "abs"», header: "<stdlib.h>".}
+? Export the following Nim procedure as nim_id. | exportc names the external symbol while cdecl states its calling convention.
+proc id(x: cint): cint
+    {.«exportc: "nim_id"», cdecl.} = x
+
+@@ Async declarations | async · Future · await · waitFor · Future[void]
+? Import the standard async dispatcher. | This module supplies the async macro, await and Future.
+import «std/asyncdispatch»
+? Declare the result as a future of int. | The annotated procedure returns a future; its body returns the contained integer.
+proc f(): «Future[int]» {.async.} =
+  return 1
+? Mark g as asynchronous. | The async transformation is written as a routine pragma.
+proc g(): Future[int] «{.async.}» =
+  return await f()
+? Await f and bind its integer result to n. | await precedes the call expression inside the async body. Future of void carries no result value.
+proc h(): Future[void] {.async.} =
+  let n = «await f()»
+  discard n
+? Extract the value of g synchronously using call parentheses. | waitFor accepts a future at an ordinary synchronous call site.
+let v = «waitFor(g())»
+! 5 | g() + 1 | A Future of int is not itself an int operand.

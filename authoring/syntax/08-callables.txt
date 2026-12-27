@@ -1,0 +1,82 @@
+Callables & operators
+@@ Procedure values | proc type · anonymous proc · procedure value · closure · nimcall
+? Define F as a procedure type taking and returning an int. | A procedure type omits the name between proc and the parameters.
+type F = «proc(x: int): int»
+? Bind an anonymous increment procedure to f. | An anonymous procedure keeps the equals sign and body after the signature.
+let f: F = «proc(x: int): int = x + 1»
+? Invoke f with 3. | A procedure value has the same call syntax as a named procedure.
+let n = «f(3)»
+? Declare a procedure type allowing a captured environment explicitly. | The calling convention pragma belongs after the return type.
+type C = proc(): int «{.closure.}»
+? Require the non-closure Nim calling convention. | nimcall describes the calling convention of an ordinary top-level Nim procedure.
+type P = proc(): int «{.nimcall.}»
+
+@@ Returning closures | capture · nested proc · closure result · proc parameter · callback
+? Make make return a zero-argument procedure yielding int. | Two result colons are involved: the outer procedure returns the inner procedure type.
+proc make(x: int): «proc(): int» =
+  result = proc(): int = x
+? Bind the returned closure without calling it yet. | One pair of parentheses invokes just the outer procedure.
+let f = «make(7)»
+? Invoke both levels in one expression. | The second pair of parentheses calls the returned value.
+let n = «make(7)()»
+? Specify the parameter g as a zero-argument callback returning int. | The callback type ends before the enclosing parameter list closes.
+proc apply(g: «proc(): int»): int = g()
+? Pass f itself to apply. | Writing f() would supply its integer result instead.
+let a = apply(«f»)
+! 5 | f() | The parameter expects a procedure value, not its result.
+
+@@ Trailing blocks | do · do notation · do return type · anonymous argument
+? Accept an action taking an int and returning nothing. | The inner proc type has no result annotation.
+proc run(action: «proc(x: int)») = action(1)
+? Supply an anonymous action with ordinary parentheses. | Parenthesized call syntax encloses the entire anonymous procedure.
+run(«proc(x: int) = echo x»)
+? Supply the same parameter as a trailing do block. | The do header ends with a colon, followed by the indented body.
+run() «do (x: int):»
+  echo x
+? Accept a callback mapping int to int. | The first result annotation belongs to f and the second to use.
+proc use(f: «proc(x: int): int»): int = f(2)
+? Give the do block an explicit int result. | A do block uses an arrow before its return type, unlike an anonymous proc.
+let n = use() do (x: int) «-> int:»
+  x + 1
+! 5 | : int = | The do header uses an arrow and a final colon.
+
+@@ Arrow syntax | std/sugar · => · -> · lambda · proc type sugar
+? Import the standard sugar module. | The arrow templates come from this import.
+import «std/sugar»
+? Define F as an int-to-int procedure type using the thin arrow. | The arrow points from the parameter type to the result type.
+type F = int «->» int
+? Define a typed lambda incrementing x. | The fat arrow introduces the body of a procedure value.
+let incOne: F = (x: int) «=>» x + 1
+? Give the lambda two typed inputs of type int. | Enclose multiple parameters in a single pair of parentheses.
+let sum = «(x: int, y: int)» => x + y
+? Express a typed lambda that doubles x, naming the result type too. | The thin arrow annotates the type. The fat arrow starts the expression.
+let twice = (x: int) «-> int =>» x * 2
+
+@@ Operators as names | operator declaration · unary operator · binary operator · $ override · backtick call
+? Define a distinct integer type N. | Operator signatures can then distinguish the new type from int.
+type N = «distinct int»
+? Name the binary plus operator in a declaration. | A binary operator takes two operands. The quoted operator is the routine name.
+func «`+`»(x, y: N): N = N(int(x) + int(y))
+? Define unary minus with a single parameter x of type N. | The operand count distinguishes a unary operator from a binary one.
+func «`-`(x: N)»: N = N(-int(x))
+? Define the operator that converts N to a string. | A dollar operator returns string. The inner dollar call here handles an int.
+func «`$`»(x: N): string = $int(x)
+? Invoke binary plus in prefix call form on two N values. | Quoting the name allows ordinary comma-separated arguments.
+let a = «`+`(N(2), N(3))»
+! 2 | + | An operator used as the declared name needs backticks.
+
+@@ Indexers and setters | [] operator · []= · setter · property · dot call
+? Define the indexing operator for one integer index. | Empty brackets are the quoted operator name. The index appears in the parameter list.
+type V = object
+  a: array[2, int]
+func «`[]`»(v: V; i: int): int = v.a[i]
+? Define the corresponding indexed assignment operator. | The value being assigned is the last parameter. The receiver must be writable here.
+proc «`[]=`»(v: var V; i, x: int) = v.a[i] = x
+? Set slot 1 of v to 3 using brackets. | This assignment calls the three-argument indexed setter.
+var v: V
+«v[1] = 3»
+? Name the property setter for first. | The trailing equals sign is part of the quoted name.
+proc «`first=`»(v: var V; x: int) = v[0] = x
+? Use property syntax to set first to 4. | The dot assignment calls the setter when there is no matching field.
+«v.first = 4»
+! 4 | first | A procedure named first alone does not supply a first= setter.

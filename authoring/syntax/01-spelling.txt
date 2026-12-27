@@ -1,0 +1,87 @@
+Declarations & literals
+@@ Bindings | let · var · const · : · =
+? Bind x to 3; infer its type and forbid reassignment. | let fixes the binding. Omit the colon and type to infer int.
+«let» x = 3
+? Declare a mutable integer y without an initializer. | The colon introduces the type. An ordinary int starts at zero.
+var y«: int»
+? Assign x to the existing y. | A single equals sign assigns. No declaration keyword on reassignment.
+y «=» x
+? Declare z as an int constant equal to 2 + 3. | const requires a compile-time initializer.
+«const» z: int = 2 + 3
+? Give a and b the same float type. | Names before a shared colon take the same type.
+var a, b«: float»
+! 2 | : auto | Without an initializer there is no type to infer for y.
+
+@@ Sections and unpacking | let section · var section · const section · _ · unpacking
+? Group two constants under a single keyword. | Indent the declarations. No colon follows the section keyword.
+«const»
+  p = 1
+  q = p + 1
+? Group two immutable bindings. | Each line may have its own type.
+«let»
+  x = p
+  y: int = q
+? Group mutable declarations. | The second variable can refer to the first.
+«var»
+  m = x
+  n = m + 1
+? Unpack the tuple into i and j. | Parentheses destructure. A bare comma-separated declaration does something else.
+let «(i, j)» = (x, y)
+? Keep the second element as k; ignore the first. | A single underscore discards one binding.
+let («_», k) = (m, n)
+! 1 | const: | A declaration section is introduced by the keyword alone.
+
+@@ Integer literals | 0b · 0o · 0x · digit separators · 'u8
+? Spell five in binary with three digits. | Prefix base-two digits with 0b.
+let a = «0b101»
+? Spell fifteen in octal. | The prefix contains the letter o, then base-eight digits.
+let b = «0o17»
+? Spell 255 in hexadecimal with uppercase digits. | The prefix is 0x. Both cases of A through F work.
+let c = «0xFF»
+? Group the digits of one million into thousands. | A single underscore separates adjacent digits without changing the value.
+let d = «1_000_000»
+? Give 7 an explicit unsigned eight-bit suffix with an apostrophe. | The suffix belongs to the literal. Do not put whitespace before it.
+let e = 7«'u8»
+! 5 | 'u7 | The unsigned width suffixes are u8, u16, u32 and u64.
+
+@@ Numeric types | 'i64 · 'f32 · float64 · exponent · negative literal
+? Force the literal 1 to signed 64 bits using an apostrophe. | The i suffix names a signed integer width.
+let i = 1«'i64»
+? Type 0.5 as a 32-bit float using an apostrophe. | f32 fixes the width of the literal itself.
+let f = 0.5«'f32»
+? Type 2.0 as a 64-bit float using an apostrophe. | A floating literal can also take an explicit f64 suffix.
+let d = 2.0«'f64»
+? Write 1.5 times ten to the power minus three using lowercase e. | The exponent sign is attached to its digits.
+let small = 1.5«e-3»
+? Initialize an int16 variable to negative two. | Separate the assignment and minus tokens. A run of operator characters can form one operator.
+var n: int16 «= -2»
+! 5 | =-2 | The lexer can join adjacent operator characters into =-. Separate them.
+
+@@ Characters and strings | char · string · escapes · raw string · triple quotes
+? Write the char literal for lowercase a. | Single quotes delimit one byte-sized char.
+let ch: char = «'a'»
+? Write the one-character string containing lowercase a. | Double quotes delimit a string even when its length is one.
+let s: string = «"a"»
+? Escape a newline between a and b. | Ordinary strings process backslash escapes.
+let t = "a«\n»b"
+? Keep the backslash and n literally with the raw prefix. | The r touches the opening quote. A doubled quote embeds a quote inside a raw string.
+let raw = «r»"a\nb"
+? Open a triple-quoted string containing a quoted x. | Three quotes at each end allow ordinary double quotes and line breaks inside.
+let triple = «"""»a "x" b"""
+! 1 | "a" | A string literal does not initialize a char.
+
+@@ Names and comments | backticks · style insensitivity · # · ## · #[ ]#
+? Use the keyword type as a variable name. | Backticks quote an identifier. Single quotes would start a char literal.
+let «`type`» = 2
+? Refer to firstName with lowercase words separated by an underscore. | After the first character, ordinary identifier comparison ignores underscores and ASCII case.
+let firstName = "x"
+let s = «first_name»
+? Start an ordinary line comment after 3. | One hash comments out the rest of its line.
+let a = 3 «#» note
+? Insert a block comment containing x. | The closing order reverses the opening order. Block comments may nest.
+let b = 2 «#[ x ]#» + 3
+? Start a documentation comment in a routine. | Two hashes attach documentation to the declaration.
+proc id(x: int): int =
+  «##» Identity.
+  x
+! 2 | FirstName | Initial uppercase F is distinct from lowercase f.

@@ -1,0 +1,95 @@
+Generic syntax
+@@ Type parameters | generic proc · [T] · inference · instantiation · type arguments
+? Introduce type parameter T on id. | The type parameter list goes between the routine name and its ordinary parameters.
+func id«[T]»(x: T): T = x
+? Call id on 3 with an explicit int specialization. | Square brackets select the type. Parentheses pass the value.
+let a = «id[int](3)»
+? Let id infer its type from the char z. | Leaving off the brackets lets the compiler infer T from the argument.
+let b = «id('z')»
+? Introduce two independent type parameters A and B. | A comma separates unconstrained names in a single list.
+func pair«[A, B]»(a: A; b: B): (A, B) =
+  (a, b)
+? Specialize pair with int first and string second. | Supply type arguments in declaration order.
+let t = pair«[int, string]»(1, "x")
+! 1 | (T) | Generic declarations use square brackets; parentheses start the value parameter list.
+
+@@ Generic types | generic object · nested types · generic alias · type application
+? Give the object Box one type parameter T. | The parameter is in scope inside the type body.
+type Box«[T]» = object
+  value: T
+? Construct a Box of int containing 7. | Specialize the type before giving the field initializer.
+let x = «Box[int](value: 7)»
+? Define Rows as a sequence of sequences of T. | Each pair of brackets belongs to the type immediately before it.
+type Rows[T] = «seq[seq[T]]»
+? Declare r as Rows of float. | An alias with parameters is specialized in the same way as an object.
+var r: «Rows[float]»
+? Extract T from a Box of T in the parameter type. | The same T appears in both the nested argument and the result.
+func unbox[T](b: «Box[T]»): T = b.value
+! 2 | Box[int](value = 7) | Specialization does not change the colon syntax for a field.
+
+@@ Constraints | SomeInteger · generic constraint · union type · type class · concept
+? Constrain T to Nim's integer type class. | A colon inside the generic list introduces a constraint.
+func twice[T: «SomeInteger»](x: T): T = x + x
+? Accept either int or string using the union operator. | A vertical bar joins alternatives in a type class.
+type Atom = «int | string»
+? Restrict T using the named Atom constraint. | A named type class can stand after the constraint colon.
+func keep[«T: Atom»](x: T): T = x
+? Introduce an operation-based concept with placeholder x. | The indented requirements describe expressions that must type-check.
+type Sized = «concept x»
+  x.len is int
+? Use Sized as a parameter constraint. | In parameter position a type class makes this an implicitly generic function.
+func width(x: «Sized»): int = x.len
+let n = width("ab")
+
+@@ Types as expressions | auto · typeof · typedesc · is · isnot
+? Infer the return type from the expression x + 1. | auto occupies the result type position.
+func next(x: int): «auto» = x + 1
+? Declare y with the type of next(2). | typeof takes an expression and supplies a type.
+var y: «typeof(next(2))»
+? Accept a type itself, binding its identity to T. | A typedesc parameter takes a type such as int, without constructing a value.
+func zero[T](t: «typedesc[T]»): T = default(T)
+let z = zero(int)
+? Test whether y has type int. | is checks a type relation during compilation, not equality of values.
+const a = y «is» int
+? Express that y does not have type string in one operator. | isnot is spelled as a single word.
+const b = y «isnot» string
+! 4 | == | Equality would try to compare a value to a type.
+
+@@ Static parameters | static[int] · array length · static argument · generic separator
+? Capture an integer constant N as a generic parameter. | static wraps a value's type in brackets. N is then a compile-time integer.
+type Vec[N: «static[int]»] = array[N, int]
+? Create an instance of Vec of length 4. | The argument between brackets is a value, not a type.
+var v: «Vec[4]»
+? Group a static N and a type T in a generic header. | The semicolon closes the constrained N group before introducing T.
+func first[«N: static[int]; T»](
+    a: array[N, T]): T = a[0]
+? Pass the length and element type explicitly. | A static argument and a type argument share the same bracket list.
+let x = first«[4, int]»(v)
+? Require an ordinary parameter n to be known at compile time. | The signature can use n in the return type because it is static.
+func zeros(n: «static[int]»): array[n, int] =
+  default(array[n, int])
+let a = zeros(2)
+! 5 | int | A runtime parameter cannot determine a fixed array's type.
+
+@@ Type-dependent branches | when T is · elif T is · default · compiles · generic return
+? Select a branch when the generic T is a string. | Only the selected when branch must type-check for a particular instantiation.
+func size[T](x: T): int =
+  «when T is string:» x.len
+  else: sizeof(T)
+? Add a branch for any integer type. | A compile-time conditional uses elif for additional tests too.
+func kind[T](x: T): int =
+  when T is string: 1
+  «elif T is SomeInteger:» 2
+  else: 0
+? Construct the default value of T without assuming an integer zero. | default accepts the type itself as its argument.
+func blank[T](): T = «default(T)»
+? Request the string specialization of blank with no value arguments. | The empty call parentheses follow the generic arguments.
+let s = «blank[string]()»
+? Probe the expression x.len while compiling the specialization. | compiles tests the entire expression. Both the variable and its operation matter.
+func count[T](x: T): int =
+  when «compiles(x.len)»: x.len
+  else: 0
+static:
+  doAssert count(1) == 0
+  doAssert kind(1) == 2
+  doAssert size("ab") == 2

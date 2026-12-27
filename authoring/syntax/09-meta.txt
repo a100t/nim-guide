@@ -1,0 +1,123 @@
+Templates & macros
+@@ Template parameters | template · typed · untyped · template result · template call
+? Define a template twice taking an int and returning an int. | A template expands syntax at the call site. Its signature can use ordinary types.
+«template twice(x: int): int =» x + x
+? Invoke twice on the expression 1 + 2. | Each occurrence of x in the body receives the supplied expression.
+let a = «twice(1 + 2)»
+? Accept an already type-checked expression of any type. | typed requests a semantically checked argument without naming a concrete type.
+template same(x: «typed»): untyped = x
+let s = same("x")
+? Leave a parameter unchecked until expansion. | An untyped argument can contain an unresolved identifier if the expansion discards it.
+template ignore(x: «untyped») = discard
+ignore(noSuchName)
+? Let the expanded body determine the result type. | An untyped result returns syntax to the enclosing context.
+template one(): «untyped» = 1
+let n = one()
+! 4 | typed | Checking this argument before expansion tries to resolve noSuchName.
+
+@@ Statement templates | trailing colon · body argument · template block · multiple evaluation
+? Accept a final untyped parameter named body. | An indented suite after the call's colon becomes that argument.
+template run(«body: untyped») =
+  body
+? Pass an indented statement to run. | The colon belongs to the call. There is no do parameter list here.
+«run:»
+  echo 1
+? Put a bool parameter before the trailing body using a semicolon. | The call supplies the bool inside parentheses and the body after a colon.
+template check(«ok: bool; body: untyped») =
+  if ok: body
+? Invoke check with true and an indented body. | The closing parenthesis precedes the colon.
+«check(true):»
+  echo 2
+? Introduce a local t to evaluate x once inside a block expression. | The local holds a value, so using t twice does not repeat the argument expression.
+template duplicate(x: int): int =
+  block:
+    «let t = x»
+    t + t
+let n = duplicate(3)
+
+@@ Names in expansions | inject · gensym · mixin · bind · template hygiene
+? Force a local name to be unique with an explicit pragma. | The pragma follows the identifier. A generated name avoids capturing a caller's binding.
+template once(x: int): int =
+  block:
+    let t «{.gensym.}» = x
+    t
+let a = once(1)
+? Make the name v visible at the template call site. | An injected name deliberately enters the scope around the expansion.
+template makeV() =
+  let v «{.inject.}» = 4
+makeV()
+let b = v
+? Bind helper to the symbol in the declaration scope. | A bind statement names the symbol that should be fixed here.
+func helper(): int = 3
+template fixed(): int =
+  «bind helper»
+  helper()
+let c = fixed()
+? Allow lookup of pick to include overloads at instantiation. | mixin names the routine to resolve in the open overload set.
+proc apply[T](x: T): int =
+  «mixin pick»
+  pick(x)
+? Add the int overload of pick after the generic definition. | The specialization below can now find this overload.
+«func pick(x: int): int» = x
+let d = apply(2)
+! 2 | {.gensym.} | A generated local name does not introduce v into the outer scope.
+
+@@ Compile-time checks | static block · doAssert · declared · defined · compiles
+? Run a block during compilation. | static followed by a colon introduces compile-time statements.
+«static:»
+  doAssert 2 + 2 == 4
+? Test whether the symbol int is declared. | declared takes an identifier rather than a quoted name.
+const a = «declared(int)»
+? Test for the compiler symbol release. | defined checks conditional compilation symbols, including those supplied with -d.
+const b = «defined(release)»
+? Ask whether an expression type-checks. | A failed compiles probe yields false without rejecting the surrounding module.
+const c = «compiles(1 + "x")»
+? Assert at compile time that c is false using prefix syntax. | A single-line body can follow a colon on the same line.
+static: «doAssert not c»
+! 5 | doAssert c | The probed expression is ill-typed. Asserting the false result fails at compile time.
+
+@@ Macro signatures | macro · std/macros · NimNode · newLit · newCall
+? Import the standard module providing syntax-tree operations. | The plural module name is macros; the declaration keyword is singular.
+import «std/macros»
+? Return the input syntax tree unchanged. | The macro parameter denotes a node. The result is replacement syntax.
+macro pass(x: untyped): untyped =
+  «result = x»
+let a = pass(4)
+? Build a new literal node for the integer 7. | newLit lifts a compile-time value into a literal syntax node.
+macro seven(): untyped = «newLit(7)»
+let b = seven()
+? Resolve the identifier len in the macro definition scope. | bindSym takes the symbol spelling as a string and returns a node.
+macro sizeOfArg(x: typed): untyped =
+  let op: NimNode = «bindSym("len")»
+  result = newCall(op, x)
+let c = sizeOfArg("xy")
+? Accept a variable number of untyped nodes. | The compiler collects the argument nodes. Their count is available inside the macro.
+macro arity(xs: «varargs[untyped]»): untyped =
+  newLit(xs.len)
+let d = arity(1, 2, 3)
+
+@@ Quoted syntax | quote do · antiquotation · expectKind · nnkInfix · strVal
+? Quote a Nim expression as a syntax tree. | quote do introduces ordinary-looking Nim syntax as the macro's result node.
+import std/macros
+macro three(): untyped =
+  result = «quote do:»
+    1 + 2
+let a = three()
+? Splice the macro parameter x into the quotation. | Backticks inside quote do insert a node from the macro's context.
+macro plusOne(x: untyped): untyped =
+  result = quote do:
+    «`x`» + 1
+let b = plusOne(2)
+? Check that x is an infix syntax tree. | expectKind checks the shape before child access.
+macro opName(x: untyped): untyped =
+  x.expectKind(«nnkInfix»)
+  result = newLit(x[0].strVal)
+const c = opName(1 + 2)
+? Return the left operand of an infix node. | Child zero is the operator. Children one and two are the operands.
+macro lhs(x: untyped): untyped =
+  x.expectKind(nnkInfix)
+  result = «x[1]»
+let d = lhs(4 * 5)
+? Verify at compile time that c holds the operator spelling. | The quoted expression and the inspected nodes have already expanded here.
+static: doAssert «c == "+"»
+! 3 | nnkPrefix | The supplied addition has two operands. Its node kind is infix.

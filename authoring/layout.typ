@@ -35,11 +35,11 @@
   heading(level: 1, title)
   v(10pt)
 }
-#let foot(p) = {
+#let foot(p, contents: "Index", alternatives: "Choose", exercises: "Write") = {
   v(4pt)
   rule()
   set text(size: 11.5pt, weight: 680, fill: sea)
-  go(1, "Map"); h(1fr); go(toc, "Index"); h(1fr); go(compare, "Choose"); h(1fr); go(practice, "Write"); h(1fr); go(terms, "A–Z"); h(1fr)
+  go(1, "Map"); h(1fr); go(toc, contents); h(1fr); go(compare, alternatives); h(1fr); go(practice, exercises); h(1fr); go(terms, "A–Z"); h(1fr)
   go(calc.max(1, p - 1), "Prev"); h(1fr); go(calc.min(pages, p + 1), "Next"); h(1fr); num(str(p) + "/" + str(pages), dim)
   if p < pages {pagebreak()}
 }
@@ -59,10 +59,10 @@
     at = m.end
   }
 }
-#let listing(s, dark: true, plain: false) = {
+#let listing(s, dark: true, plain: false, reserve: 0pt) = {
   let lines = s.split("\n")
   let longest = calc.max(..lines.map(l => l.clusters().len()))
-  let size = calc.min(if dark {13.45pt} else {14pt}, (wide - edge * 2 - 20pt) * 2 / calc.max(1, longest))
+  let size = calc.min(if dark {13.45pt} else {14pt}, (wide - edge * 2 - 20pt - reserve) * 2 / calc.max(1, longest))
   block(width: 100%, fill: if dark {ink} else {light}, radius: 6pt, inset: (x: 9pt, y: 7.3pt), above: 4pt, below: 5pt, {
     set text(font: mono, size: size, weight: if dark {480} else {590}, ligatures: false, kerning: false)
     set par(leading: .42em, spacing: 0pt)

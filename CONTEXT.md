@@ -1,27 +1,24 @@
-# Nim pocket guide · edition 7
+# Nim 2.4.2 · Syntax · v8
 
-Target: Nim 2.4.2, native C backend, ORC, threads enabled. Keep each edition's standalone artifacts. Change `NAME` in `authoring/book.py` before building a new edition. Only the newest HTML is also `index.html`. Earlier commits contain the exact authoring inputs for their respective editions.
+**The goal is fluent production of Nim syntax from memory.** Teach exact declarations, expressions, punctuation, indentation and substitution. Keep identifiers short. Show the form first and put the precise rule immediately below. Do not build lessons around practical applications, codebase comprehension, migration, onboarding or standard-library tours. Use a library only where it provides a language-like form such as `=>` or `await`.
 
-## Write for the reader
+The active authoring source is `authoring/syntax/`. `index.html` is the current offline trainer. Keep earlier snapshots in place. The old `authoring/printbook.py` builds the archived v7 book and would replace the home page; use the syntax builder below instead.
 
-Begin with a complete program. Show its output, then explain the unfamiliar lines directly underneath. Use the edit to reveal an actual choice: when a call mutates a slot, which part of a value is shared, whether a parser consumes the whole field or where a guard must go. Prefer named, concrete data and short source lines. Keep everyday language and library use together.
+## Edit
 
-## Inputs
+- Each numbered text file contains six `@@` sheets. Each sheet is one complete Nim module, split into five successive forms. Each `?` line gives the prompt, a separator ` | ` and the rule. Put `«…»` around the exact tokens to recall. The containing line is also a whole-line drill. Keep the indentation outside the markers. Both exercises must reconstruct the original source.
+- An optional `!` line names a form number, rejected substitution and reason. The replacement must fail under `nim check` in the same module. An expression that parses but might fail at runtime is not a valid rejection.
+- `marks.txt` links punctuation to actual lines by `sheet.form`, independent of page numbers. The final PDF has the forms on pp. 7–66, drills on pp. 67–126, symbols on pp. 127–132 and index on pp. 133–142.
+- Set `EDITION` in `forms.py` before publishing a new edition. Regenerate snapshots rather than hand-editing them. Use the existing tools; no new Nim toolchain is needed.
 
-- `authoring/01-values.txt` through `09-pipes.txt`: `#` opens a chapter of six programs. Each `@@` header holds the task, index terms and related **lesson number**. `-- name.nim` introduces a file in a multi-module program. Put the importer `main.nim` last.
-- `sessions.json` supplies actual arguments and stdin for 151–162 and an independent probe of each original. The first two runs use the normal and edited lesson output. Each nonempty expected output stream has one final newline; stdin is supplied exactly as specified. `replay.py` is shared by the verifier and the extracted kit. Run `python authoring/audit.py --replay` to exercise the packaged CSV command.
-- `==` starts the expected output. Use literal `\n` for a line break in output. Next come two verbatim excerpts with notes, a rule and an edit (`old | new | output | explanation`). An optional `!` record contains the accepted line, rejected replacement, compiler message fragment and explanation. Match exactly one stripped line per replacement. Keep alternate programs independently runnable.
-- `choose.txt`: three questions per chapter. Each alternative links to a lesson number and explains when to use it. `TASKS` in `book.py` groups the chapters on both front pages.
-- `practice.txt`: one exercise per chapter. Supply a contract and a `Hint:` line. `--` separates the header, reference body, faulty body and optional test helper. After `==`, four calls name their expected values. For each failing case append ` | ` and the exact observed result, including quotes on strings. End with two explanations.
+## Check and build from the repository root
 
-## Release checks
+```sh
+python authoring/syntax/forms.py
+python authoring/syntax/build.py
+python authoring/syntax/audit.py
+```
 
-Run the commands in the README from the root. `verify.py` compiles independent programs, runs each executable in a fresh working directory and compares the full output. It also checks rejected lines, unfinished starters and the exact set of failing cases for each near miss. Success markers under `.checks/` include the input sources, flags, expected results and compiler versions. Delete this local cache for a cold run after toolchain or library changes. Set `NIM_JOBS=1` to serialize compilation.
+`forms.py` checks accepted sheets and intentional rejections with Nim 2.4.2. It checks reconstruction of both drill levels. Success markers in `.checks/` include the source, mode, flags and compiler version. No examples are linked or executed. The practice kit contains answer, gap and line versions, plus the deliberately rejected variants. A literal or comment containing a blank can still parse: the trainer checks spelling separately.
 
-`printbook.py` generates the offline reader, ZIP and editable Typst source, then calls Typst. Set `TYPST_FONT_PATHS` to an existing Ubuntu font directory when needed. `audit.py` checks PDF bounds, links, listings, edits, embedded archive and extracted bytes. Supply page numbers to save previews under `.checks/`. `browser.py` checks source downloads, fragment targets, syntax prompts, answer reveals and phone widths in a script-disabled offline browser.
-
-Edition 7 passed 418 program checks including 36 CLI invocations. The audit checked 325 pages, 5,742 link regions and 827 archive entries. Chrome checked 413 individual source downloads, all CLI panels, 162 recall prompts and 27 debugging quizzes offline at 320–1280 pixels. The two new chapters use pp. 161–172. The first 150 program pages retain their v6 numbers.
-
-Edition 6 adds an independent debugging section after the index. `checkCase` evaluates the learner's expression once. The template exercise deliberately uses a side effect to detect double evaluation. The verifier checks the exact failing values and exit status 1 of each flawed implementation; reference answers must exit 0 silently. Chrome checks predictions, false positives, clearing choices, hints and the answer reveal with scripts disabled.
-
-Language references: [Nim manual](https://nim-lang.org/docs/manual.html), [library index](https://nim-lang.org/docs/lib.html), [memory management](https://nim-lang.org/docs/mm.html), [destructors and moves](https://nim-lang.org/docs/destructors.html). For version-sensitive behavior consult `doc/` and `lib/` in the 2.4.2 distribution used for checks.
+`build.py` uses Python 3.10+, Pygments, Typst 0.15.1, Ubuntu Sans and Ubuntu Mono. It produces the HTML, PDF, ZIP and standalone Typst. The `.typ` file alone is sufficient to typeset the PDF with the fonts available. `audit.py --book` needs PyMuPDF and accepts page numbers for PNG previews. `--site` uses Playwright with Chromium or `BROWSER_CHANNEL=chrome`, offline and without page scripts. No flag runs both.
