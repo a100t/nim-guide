@@ -344,3 +344,52 @@ waitFor(pair(8, 2)) | @[8, 2] | miss
 waitFor(pair(0, -1)) | @[0, -1] | miss
 The procedure can return the combined future directly. Only the test harness waits synchronously.
 Starting in the intended order is insufficient if the futures are then passed to `all` in reverse order. Equal values hide this bug.
+
+@@ Add two byte counts | 109
+Return the mathematical sum of two unsigned bytes as an int. The full range from zero to 510 must be representable.
+func combined(a, b: uint8): int =
+--
+  int(a) + int(b)
+--
+  int(a + b)
+==
+combined(0, 0) | 0
+combined(255, 0) | 255
+combined(255, 1) | 256 | miss
+combined(255, 255) | 510 | miss
+The operands are integers by the time addition runs. Even the largest pair fits this wider type.
+A cast after byte addition observes only the wrapped value. Testing 255 and 256 as adjacent totals catches this error.
+
+@@ Refuse unequal column sizes | 116
+Pair two sequences by position. Return an empty option if the lengths differ. Two empty columns form a valid empty result.
+import std/[options, sequtils]
+type Rows = seq[(int, int)]
+proc pair(a, b: seq[int]): Option[Rows] =
+--
+  if a.len != b.len: return none(Rows)
+  some(zip(a, b))
+--
+  some(zip(a, b))
+==
+pair(@[], @[]) | some(newSeq[(int, int)]())
+pair(@[1], @[2]) | some(@[(1, 2)])
+pair(@[1], @[]) | none(Rows) | miss
+pair(@[1], @[2, 3]) | none(Rows) | miss
+Validate the two lengths before zipping. Neither side is allowed to lose data, even if a common prefix could be formed.
+Wrapping every result in `some` silently treats truncated data as complete. The two asymmetric tests expose both directions.
+
+@@ Format coordinates consistently | 121
+Define a display operator for a point. Put the horizontal coordinate first, then a comma and the vertical coordinate with no spaces.
+type Point = tuple[x, y: int]
+func `$`(p: Point): string =
+--
+  $p.x & "," & $p.y
+--
+  $p.y & "," & $p.x
+==
+$(Point((0, 0))) | "0,0"
+$(Point((1, 2))) | "1,2" | miss
+$(Point((-3, 3))) | "-3,3" | miss
+$(Point((8, 8))) | "8,8"
+Use the named fields rather than numeric positions and format each integer with its built-in operator. The sign is part of each field's spelling.
+The diagonal points cannot expose a coordinate swap. Use an asymmetric point and an input with a sign to distinguish the orders.

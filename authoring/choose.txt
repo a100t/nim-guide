@@ -69,3 +69,15 @@ Do fractions affect a decision? | 101 Compare durations before discarding fracti
 Where is the waiting? | 103 Use `await` at a cooperative suspension point. | 106 Use a worker thread for code that must execute independently.
 What must finish first? | 104 Start independent futures before collecting them with `all`. | 105 Observe completion inside a handler when failure changes the next step.
 How much state must change together? | 107 Use `fetchAdd` for one atomic counter. | 108 Use the same lock around all accesses to a related pair.
+
+Can the intermediate value fit? | 109 Widen before an arithmetic operation on two narrow inputs. | 110 Compare against remaining capacity when even a sum of machine integers might overflow.
+Which direction is down? | 111 Use `floor` for a grid boundary at or below a floating coordinate. | 114 Use `floorMod` for a circular position with a positive integer period.
+Are values exact? | 112 Choose a scale-appropriate tolerance for measured values. | 113 Preserve exact bits and state the byte order for a packed integer.
+
+How do rows arise? | 115 Use `collect` to filter and construct each output in one traversal. | 116 Use `zip` for parallel columns, checking their lengths when required.
+Which copies should be independent? | 117 Use `newSeqWith` to run a constructor separately for each slot. | 118 Use `reversed` for a new ordering without changing the source.
+Are equal elements already grouped? | 119 Use the sorted fast path of `deduplicate` only for sorted input. | 120 Use `sortedByIt` to establish an explicit key order on a copy.
+
+Which write syntax fits? | 122 Define `[]=` for coordinates in an indexed collection. | 123 Define a setter for a named property with a simple update policy.
+What will the loop consume? | 124 Define `items` to emit one element per iteration. | 125 Define `pairs` to associate a meaningful position with each value.
+What defines a record? | 121 Use `$` to choose a useful display representation. | 126 Define equality and hashing together when identity omits a displayed field.

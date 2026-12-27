@@ -5,7 +5,7 @@ import re
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-NAME = 'nim-v3'
+NAME = 'nim-v4'
 VERSION = '2.4.2'
 
 

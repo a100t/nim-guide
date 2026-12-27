@@ -1,0 +1,267 @@
+# Calculate within bounds
+@@ Widen before adding | uint8, int64, literal suffix, wrapping | 110
+let a = 250'u8
+let b = 10'u8
+let sum = int(a) + int(b)
+echo sum
+== 260
+250'u8 | The suffix fixes an unsigned eight-bit type. It represents values from 0 through 255, so 250 fits but the mathematical sum does not.
+int(a) + int(b) | Convert both operands before adding. The wider operation can represent every possible sum of two bytes.
+Choose the arithmetic type separately from the storage type. For a sum of two signed 32-bit quantities use `int64` when `int` itself might be only 32 bits wide.
+let sum = int(a) + int(b) | let sum = int(a + b) | 4 | Unsigned byte addition wraps modulo 256. Converting the wrapped value to an integer cannot recover the lost 256.
+! let a = 250'u8 | let a = 256'u8 | range | The literal itself must fit the stated width. Widen the input type if 256 is a legitimate value.
+
+@@ Check a length before adding | overflow guard, high(int), capacity | 18
+func fits(used, extra, limit: int): bool =
+  used >= 0 and extra >= 0 and
+    used <= limit and extra <= limit - used
+
+let cap = high(int)
+echo fits(cap - 2, 2, cap)
+echo fits(cap - 2, 3, cap)
+== true\nfalse
+used <= limit | Earlier tests have already established that `used` is nonnegative. Only if the limit is at least that large will subtraction run.
+extra <= limit - used | Compare the request with the remaining space. The code never needs to represent the sum of two lengths that might overflow.
+Writing `used + extra <= limit` puts the potentially overflowing operation before the guard. Here the subtraction is safe even when the limit is the largest representable integer.
+let cap = high(int) | let cap = 1 | false\nfalse | The derived `used` is now negative. The first guard rejects both calls without attempting subtraction.
+
+@@ Round a negative measurement | floor, ceil, float conversion, std/math | 6
+import std/math
+
+let position = -1.2
+echo int(position)
+echo int(floor(position))
+echo int(ceil(position))
+== -1\n-2\n-1
+int(position) | For this finite in-range value, integer conversion discards the fractional part toward zero.
+int(floor(position)) | `floor` chooses the greatest integral value no larger than the input. A point at minus 1.2 belongs to the grid cell starting at minus 2.
+Use `ceil` for the next integral boundary at or above a value. Guard the domain before converting arbitrary floats: a NaN, infinity or a value outside the integer range is not a valid coordinate.
+let position = -1.2 | let position = 1.2 | 1\n1\n2 | For a positive coordinate truncation agrees with floor. Testing only positive positions can conceal a grid bug.
+
+@@ Compare approximate readings | abs, tolerance, float | 111
+let measured = 0.1 + 0.2
+let target = 0.3
+let tolerance = 1e-12
+echo measured == target
+echo abs(measured - target) <= tolerance
+== false\ntrue
+0.1 + 0.2 | These decimal fractions do not have exact finite binary representations. On this target their rounded sum differs slightly from the representation of 0.3.
+abs(measured - target) <= tolerance | Compare the absolute error with an allowed distance in the same unit as the measurements. The small discrepancy fits.
+This absolute tolerance is specific to the scale of the example. When scales vary widely, consider a relative term too. For exact money amounts use a deliberate integer unit rather than an approximate comparison.
+let tolerance = 1e-12 | let tolerance = 0.0 | false\nfalse | A zero tolerance now rejects even this small finite difference.
+
+@@ Unpack two bytes explicitly | shl, shr, bit mask, byte order | 109
+let packet = [0x01'u8, 0x02'u8]
+let first = uint16(packet[0])
+let second = uint16(packet[1])
+let n = (first shl 8) or second
+echo n, " ", n and 0xFF'u16
+== 258 2
+uint16(packet[0]) | Widen before shifting. The high byte needs eight more positions than its original type provides.
+(first shl 8) or second | Put the first byte in the upper eight bits and combine the second with bitwise `or`. The low-byte mask keeps only the bottom eight bits.
+State the wire order explicitly. The formula uses no assumptions about host layout or alignment. For this layout `n shr 8` recovers the first byte. Check dynamic packet lengths before indexing.
+let n = (first shl 8) or second | let n = (second shl 8) or first | 513 1 | Reversing the byte roles changes the value from 256 plus 2 to 512 plus 1.
+
+@@ Wrap a cursor backwards | floorMod, circular index, remainder | 64
+import std/math
+
+let step = -1
+let size = 5
+echo step mod size
+echo floorMod(step, size)
+== -1\n4
+step mod size | A negative dividend can leave a negative remainder. It cannot be used directly as a zero-based array position.
+floorMod(step, size) | With a positive size, floor-based division places the residue in the interval from zero up to but excluding the size.
+For a cyclic cursor, require a nonempty buffer before taking a modulus. If the current position and delta can be large, also guard their addition before wrapping.
+let step = -1 | let step = 6 | 1\n1 | Both definitions agree for this positive step. A backward test is needed to distinguish them.
+
+# Reshape collections
+@@ Construct while filtering | collect, comprehension, std/sugar | 32
+import std/sugar
+
+let changes = [-3, 4, 0, 7]
+let credits = collect:
+  for x in changes:
+    if x > 0:
+      x * 100
+echo credits
+== @[400, 700]
+let credits = collect: | The macro constructs a collection from the values emitted by the indented body. The bare result expression here selects a sequence.
+x * 100 | Each accepted item supplies one converted amount. Rejected items contribute no placeholder to the output.
+For one filter followed by one transformation this spelling keeps the selection and conversion together. An explicit loop is easier when each rejected item also needs an error report.
+if x > 0: | if x >= 0: | @[400, 0, 700] | Zero now contributes a real entry in its original relative position.
+
+@@ Pair parallel columns | zip, unzip, parallel arrays | 62
+import std/sequtils
+
+let tags = ["a", "b", "c"]
+let counts = [2, 7]
+let rows = zip(tags, counts)
+for (tag, n) in rows:
+  echo tag, ":", n
+== a:2\nb:7
+zip(tags, counts) | The result is a sequence of pairs. It stops at the shorter input, so the final tag has no corresponding row.
+for (tag, n) in rows: | Parentheses destructure the tuple in each element. Without them the two loop names would request an index and a whole pair.
+Check equal lengths first if dropping an unmatched value would corrupt a report. `unzip` separates an existing sequence of pairs into columns but cannot recover discarded input.
+let counts = [2, 7] | let counts = [2, 7, 0] | a:2\nb:7\nc:0 | Supplying a real zero count gives the final tag a partner.
+
+@@ Initialize independent cells | newSeqWith, nested sequence, repeat | 56
+import std/sequtils
+
+type Cell = ref object
+  hits: int
+
+let cells = newSeqWith(3, Cell())
+inc cells[0].hits
+echo cells.mapIt(it.hits)
+== @[1, 0, 0]
+newSeqWith(3, Cell()) | The initialization expression runs for each element. Three constructor calls produce three independent objects.
+inc cells[0].hits | The sequence binding is immutable, but a reference inside it permits updating its target. Only the first object's counter changes.
+For a rectangular value grid use `newSeqWith(rows, newSeq[int](cols))`. For reference elements, decide explicitly whether repeated entries should share an identity.
+let cells = newSeqWith(3, Cell()) | let cells = repeat(Cell(), 3) | @[1, 1, 1] | The constructor ran once. Repeating that reference gave all three slots access to one counter.
+
+@@ Reverse a copy or the source | reversed, reverse, in-place reorder | 23
+import std/algorithm
+
+var order = @[1, 2, 3, 4]
+let saved = order.reversed
+order.reverse(1, 2)
+echo order
+echo saved
+== @[1, 3, 2, 4]\n@[4, 3, 2, 1]
+order.reversed | Return a new sequence in reverse order. The original still starts with 1 before the next statement.
+order.reverse(1, 2) | Reverse the inclusive interval from index 1 to index 2 in the existing sequence. Only the middle pair trades places.
+Use a separate result when both orderings matter. In-place reversal can reuse the existing storage. Check the bounds before calling the interval form on a dynamic window.
+order.reverse(1, 2) | order.reverse() | @[4, 3, 2, 1]\n@[4, 3, 2, 1] | Both operations now cover the entire input. Equal contents do not make the two sequences aliases.
+
+@@ Remove runs of repeated values | deduplicate, sorted input, duplicates | 29
+import std/sequtils
+
+let ids = @[2, 2, 5, 5, 5, 9]
+let unique = ids.deduplicate(isSorted = true)
+echo unique
+== @[2, 5, 9]
+isSorted = true | Promise that equal items are already grouped by sorting. The algorithm can compare adjacent values instead of looking through the previous output.
+let unique = | The result owns the retained sequence. The input still contains all six entries.
+Do not assert sortedness for arbitrary arrival order. A set plus an output sequence preserves first occurrence efficiently for hashable values. The general `deduplicate` path may search the growing output repeatedly.
+let ids = @[2, 2, 5, 5, 5, 9] | let ids = @[2, 2, 2, 2, 2, 2] | @[2] | One run of six equal values yields one representative.
+
+@@ Sort by a derived key | sortedByIt, sorted, sort key | 34
+import std/algorithm
+
+let names = @["pear", "kiwi", "fig"]
+let short = names.sortedByIt(it.len)
+echo short[0], " ", short[1]
+echo names[0]
+== fig pear\npear
+names.sortedByIt(it.len) | Return a sequence ordered by length. The stable sort preserves input order for pear and kiwi, which have equal keys.
+echo names[0] | The original still begins with pear. `sortedByIt` creates a separate ordering rather than mutating the source.
+Supply a pure key expression: comparisons can evaluate it repeatedly. If computing a key is expensive, first store one key per record, sort the decorated records and then project the values.
+let short = names.sortedByIt(it.len) | let short = names.sortedByIt(it) | fig kiwi\npear | Lexical order breaks the length tie in the opposite direction while leaving the input alone.
+
+# Define operations on a type
+@@ Give a value a display spelling | operator $, stringification, backticks | 40
+type Version = object
+  major, minor: int
+
+func `$`(v: Version): string =
+  $v.major & "." & $v.minor
+
+let current = Version(major: 2, minor: 4)
+echo "release ", current
+== release 2.4
+func `$`(v: Version): string = | Backticks let the dollar operator appear in the declaration's name slot. Its result type is the text representation of a version.
+echo "release ", current | `echo` converts its arguments to strings. The new overload handles the object while the built-in integer overloads handle its fields.
+A display spelling need not be a stable storage format. Use a separate encoder if another system will parse the representation or if fields must be escaped.
+$v.major & "." & $v.minor | "v" & $v.major & "." & $v.minor | release v2.4 | The prefix is part of the value's display operation. The printing call does not change.
+
+@@ Expose indexed reads and writes | [], []=, index operator | 57
+type Grid = object
+  data: array[4, int]
+
+type Axis = range[0..1]
+func `[]`(g: Grid; y, x: Axis): int =
+  g.data[y * 2 + x]
+proc `[]=`(g: var Grid; y, x: Axis;
+           n: int) =
+  g.data[y * 2 + x] = n
+
+var g: Grid
+g[1, 0] = 8
+echo g[1, 0], " ", g[0, 1]
+== 8 0
+func `[]`(g: Grid; y, x: Axis): int = | A two-index read maps a row and column into one flat slot. A two-by-two grid has a stride of two.
+g[1, 0] = 8 | Assignment syntax calls the separate `[]=` operation with the value last. It needs a writable receiver.
+The small range type restricts each coordinate independently. Checking only the flat index could accidentally treat an excessive column as the start of the next row.
+g[1, 0] = 8 | g[0, 1] = 8 | 0 8 | Swapping row and column selects flat slot one rather than two. The read order stays the same.
+
+@@ Validate a property update | property setter, setter syntax, clamp | 87
+type Volume = object
+  level: int
+
+func percent(v: Volume): int = v.level
+proc `percent=`(v: var Volume; n: int) =
+  v.level = clamp(n, 0, 100)
+
+var v: Volume
+v.percent = 120
+echo v.percent
+== 100
+`percent=` | The trailing equals sign belongs to the setter's name. Reading `percent` calls the separate getter.
+v.percent = 120 | There is no field named percent. The assignment calls the setter, which stores the nearest allowed level.
+Clamping is a deliberate policy for a control. If a rejected update must be reported to the caller, a named procedure with a success result communicates more than property syntax.
+v.percent = 120 | v.percent = -3 | 0 | The lower end of the allowed interval now supplies the stored value.
+
+@@ Iterate over a custom range | items, implicit iterator, half-open span | 61
+type Span = object
+  first, stop: int
+
+iterator items(s: Span): int =
+  for i in s.first ..< s.stop:
+    yield i
+
+let morning = Span(first: 8, stop: 11)
+for hour in morning:
+  echo hour
+== 8\n9\n10
+iterator items(s: Span): int = | Define the single-value traversal for a span. The range excludes its end, so adjacent windows can share a boundary without repeating it.
+for hour in morning: | A single loop variable selects `items(morning)` automatically. The loop does not need to know how the span is stored.
+Use `items` for the natural element order. Add `pairs` if the type has a meaningful index or key too. Name alternative traversal orders explicitly.
+let morning = Span(first: 8, stop: 11) | let morning = Span(first: 8, stop: 9) | 8 | A one-hour span emits one start position even though its endpoints are different.
+
+@@ Support indexed traversal | pairs iterator, enumerate positions | 124
+type Page = object
+  start: int
+  names: seq[string]
+
+iterator pairs(p: Page): (int, string) =
+  for i, name in p.names:
+    yield (p.start + i, name)
+
+let p = Page(start: 8, names: @["a", "b"])
+for pos, name in p:
+  echo pos, " ", name
+== 8 a\n9 b
+iterator pairs(p: Page): (int, string) = | A two-name loop over a page asks for a `pairs` iterator. This one supplies a global position as the first component.
+yield (p.start + i, name) | The inner loop indexes the local sequence from zero. Add the page offset exactly once before emitting a pair.
+A custom index need not be a valid local sequence index. Document whether consumers receive offsets, stable identifiers or keys so they do not index the wrong collection.
+let p = Page(start: 8, names: @["a", "b"]) | let p = Page(start: 0, names: @["a", "b"]) | 0 a\n1 b | The local and global positions happen to coincide on the first page.
+
+@@ Define identity for a lookup | hash, equality, std/hashes, custom key | 25
+import std/[hashes, tables]
+
+type User = object
+  id: int
+  name: string
+func `==`(a, b: User): bool = a.id == b.id
+func hash(u: User): Hash = hash(u.id)
+
+var hits = initTable[User, int]()
+hits[User(id: 7, name: "Jo")] = 3
+let key = User(id: 7, name: "Bo")
+echo hits.getOrDefault(key)
+== 3
+a.id == b.id | This application defines identity by id alone. Different display names do not make two keys distinct.
+hash(u.id) | Hash using the same identity fields. Keys that compare equal must produce equal hashes. Equal hashes alone do not imply equal keys.
+Keep identity stable while a key is stored. A table keyed directly by integer ids may be simpler if names are display data. This custom type makes the lookup policy explicit across uses.
+let key = User(id: 7, name: "Bo") | let key = User(id: 8, name: "Jo") | 0 | Matching the old display name cannot compensate for a different id. The miss returns the integer default.

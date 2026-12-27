@@ -1,12 +1,12 @@
 # Nim 2.4.2 · Pocket guide
 
-**[Read v3](nim-v3.pdf)** · [Download the offline reader](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v3.html) · [Example kit](nim-v3-examples.zip) · [Editable Typst](nim-v3.typ)
+**[Read v4](nim-v4.pdf)** · [Download the offline reader](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v4.html) · [Example kit](nim-v4-examples.zip) · [Editable Typst](nim-v4.typ)
 
 Open `index.html` in a browser. Start with a task, see the program and output, then change one line. **A–Z** finds a name. **Write** gives you a contract, four cases and two implementations to compare. The reader includes the entire ZIP and works offline without scripts.
 
-In the PDF, use the [task map](nim-v3.pdf#page=1), [54 decisions](nim-v3.pdf#page=116), [exercise index](nim-v3.pdf#page=135), [syntax guide](nim-v3.pdf#page=172) or [A–Z](nim-v3.pdf#page=190). Each worked example occupies one phone-width page.
+In the PDF, use the [task map](nim-v4.pdf#page=1), [63 decisions](nim-v4.pdf#page=135), [exercise index](nim-v4.pdf#page=157), [syntax guide](nim-v4.pdf#page=200) or [A–Z](nim-v4.pdf#page=221). Each worked example occupies one phone-width page.
 
-All 281 checks passed on Nim 2.4.2: 108 programs, 108 edits, 11 expected compiler errors, 18 starters that stop at the missing body, 18 solutions and 18 deliberately flawed implementations.
+All 327 checks passed on Nim 2.4.2: 126 programs, 126 edits, 12 expected compiler errors, 21 starters that stop at the missing body, 21 solutions and 21 deliberately flawed implementations.
 
 ```sh
 nim c -r examples/001/main.nim
@@ -25,6 +25,6 @@ python authoring/printbook.py
 python authoring/audit.py
 ```
 
-Or compile the editable source by itself: `typst compile nim-v3.typ preview.pdf`. `python authoring/browser.py` uses Playwright and Chromium for offline checks. Set `BROWSER_CHANNEL=chrome` to use Chrome.
+Or compile the editable source by itself: `typst compile nim-v4.typ preview.pdf`. `python authoring/browser.py` uses Playwright and Chromium for offline checks. Set `BROWSER_CHANNEL=chrome` to use Chrome.
 
-Earlier editions: [v2 PDF](nim-v2.pdf) · [v2 reader](nim-v2.html) · [v1 reader](nim-v1.html) · [v1 ZIP](nim-v1-examples.zip).
+Earlier editions: [v3 PDF](nim-v3.pdf) · [v2 PDF](nim-v2.pdf) · [v2 reader](nim-v2.html) · [v1 reader](nim-v1.html) · [v1 ZIP](nim-v1-examples.zip).
