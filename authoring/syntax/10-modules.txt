@@ -2,10 +2,10 @@ Imports & pragmas
 @@ Imports | import · from · as · grouped imports · except import
 ? Import the math module with an explicit standard-library prefix. | The slash separates the module path components.
 «import std/math»
-? Import only strip into unqualified scope from strutils. | The module name comes between from and import.
+? Import only strip into unqualified scope from strutils. | The name after `import` is the one you can use directly. Here `strip(" x ")` returns `"x"`. Other names from that module, such as `strutils.parseInt`, still need qualification unless imported separately.
 «from std/strutils import strip»
 let s = strip(" x ")
-? Alias the options module as opt. | as introduces the module alias used before a qualification dot.
+? Alias the options module as opt. | `as opt` shortens the module name used for qualification. In `opt.some(2)` the dot tells Nim where to find `some`. Unlike a receiver in a dot call, `opt` does not become an argument.
 import std/options «as opt»
 let n = opt.some(2)
 ? Group tables and sets under the std prefix in that order. | One slash and a bracket list share the prefix.
@@ -18,15 +18,15 @@ import std/algorithm «except sort»
 ? Export a type named T. | The star is attached to the declared name, before the equals sign.
 type «T*» = object
   x: int
-? Expose field y on the exported object U. | Exporting a type does not by itself export its fields.
+? Expose field y on the exported object U. | Each star belongs to the name immediately before it. Another module can name both `T` and `U`, but only `U` also exposes its field. The exporting module can still read `T`'s private field `x`.
 type U* = object
   «y*»: int
 ? Export a routine named get. | The marker goes before the parameter list. This module can access the unexported x field.
 func «get*»(t: T): int = t.x
-? Re-export the imported module options. | export takes the module name without an additional star.
+? Re-export the imported module options. | `import options` makes the module available here. `export options` passes its public names on to modules that import this one. That second step is what lets a downstream caller use `some` through this module.
 import std/options
 «export options»
-? Compile this branch only for the entry module. | isMainModule is a compile-time boolean. It takes no parentheses.
+? Compile this branch only for the entry module. | Compile this file directly and `isMainModule` is true. Import it from a different entry file and the compiler leaves this branch out. It still processes the declarations outside the branch.
 «when isMainModule:»
   discard
 ! 2 | *y | The export marker follows the identifier.
@@ -34,14 +34,14 @@ import std/options
 @@ Pragmas | {. .} · inline · noinline · push · pop · custom pragma
 ? Place an inline pragma on f. | A pragma is delimited by brace-dot and dot-brace, after the signature here.
 func f(x: int): int «{.inline.}» = x
-? Combine noinline and discardable in one pragma list. | Separate entries by commas inside a single delimiter pair.
+? Combine noinline and discardable in one pragma list. | The two annotations have separate jobs. `noinline` concerns how the compiler emits the call. `discardable` is why `g()` can stand alone without binding its returned `2` or writing `discard g()`.
 proc g(): int «{.noinline, discardable.}» = 2
 g()
 ? Push the inline pragma for the following declaration. | A standalone pragma can change the settings of a declaration region.
 «{.push inline.}»
 func h(): int = 3
 {.pop.}
-? Restore the previous pragma settings. | pop closes one matching push. Both are standalone pragmas.
+? Restore the previous pragma settings. | Match each `pop` to the most recent `push`. If checks were already on, they remain on after `pop`. If they were off, `pop` restores that setting. It restores the earlier state rather than toggling it.
 {.push checks: on.}
 proc p() = discard
 «{.pop.}»
@@ -51,9 +51,9 @@ proc q() {.mark.} = discard
 ! 1 | {inline} | Braces without the two inner dots do not delimit a pragma.
 
 @@ Effect annotations | raises · noSideEffect · gcsafe · noreturn · effects
-? Declare that no tracked exception escapes. | The raises list is inside the pragma. An empty list uses square brackets.
+? Declare that no tracked exception escapes. | The empty brackets describe what can leave `p`. Its body could call a routine that raises `ValueError` if it caught that exception locally. Defects such as an invalid index are outside this checked exception list.
 proc p() «{.raises: [].}» = discard
-? List ValueError and IOError as permitted exceptions. | The names inside the list are exception types, not instances.
+? List ValueError and IOError as permitted exceptions. | This list sets an upper bound. `q` is allowed to raise either type even though this body only raises `ValueError`. The pragma does not catch anything; that takes a separate `except` arm.
 proc q() {.raises: «[ValueError, IOError]».} =
   raise newException(ValueError, "x")
 ? Give a proc the no-side-effect restriction explicitly. | func is the shorter declaration keyword for this effect restriction.
@@ -66,13 +66,13 @@ proc stop() «{.noreturn.}» =
 ! 2 | [] | The body raises ValueError, so an empty raises list fails the effect check.
 
 @@ Foreign declaration forms | importc · exportc · cdecl · cstring · header
-? Declare a C-compatible integer variable. | cint is the type spelling for a C int, independent of the width of Nim int.
+? Declare a C-compatible integer variable. | `cint` follows the C compiler's `int` on this target. Nim's `int` follows the native word size. On many 64-bit targets that means `cint` is 32 bits while `int` is 64 bits.
 var x: «cint»
 ? Declare a type alias for a C string pointer. | cstring is distinct from the ordinary Nim string type.
 type S = «cstring»
 ? Give a procedure type the C calling convention. | cdecl is an entry in the procedure type's pragma list.
 type CFn = proc(x: cint): cint «{.cdecl.}»
-? Import abs under the Nim name cAbs. | An imported declaration ends with the pragma and has no Nim body. header names the foreign declaration header.
+? Import abs under the Nim name cAbs. | A Nim call spells the name `cAbs`. The `importc` string tells the C backend to call `abs`, and `header` identifies its declaration. There is no `=` or Nim body because the implementation is external.
 proc cAbs(x: cint): cint
   {.«importc: "abs"», header: "<stdlib.h>".}
 ? Export the following Nim procedure as nim_id. | exportc names the external symbol while cdecl states its calling convention.
@@ -82,13 +82,13 @@ proc id(x: cint): cint
 @@ Async declarations | async · Future · await · waitFor · Future[void]
 ? Import the standard async dispatcher. | This module supplies the async macro, await and Future.
 import «std/asyncdispatch»
-? Declare the result as a future of int. | The annotated procedure returns a future; its body returns the contained integer.
+? Declare the result as a future of int. | The body writes `return 1`, but the caller receives a `Future[int]`. The `async` transformation arranges for the integer `1` to become the successful result of that future.
 proc f(): «Future[int]» {.async.} =
   return 1
 ? Mark g as asynchronous. | The async transformation is written as a routine pragma.
 proc g(): Future[int] «{.async.}» =
   return await f()
-? Await f and bind its integer result to n. | await precedes the call expression inside the async body. Future of void carries no result value.
+? Await f and bind its integer result to n. | Compare `let n = f()` with `let n = await f()`. The first binds a future. The second waits for completion and binds the integer `1`. The enclosing `h` returns `Future[void]` because it sends no value back.
 proc h(): Future[void] {.async.} =
   let n = «await f()»
   discard n

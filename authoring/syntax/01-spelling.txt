@@ -1,19 +1,19 @@
 Declarations & literals
 @@ Bindings | let · var · const · : · =
-? Bind x to 3; infer its type and forbid reassignment. | let fixes the binding. Omit the colon and type to infer int.
+? Bind x to 3; infer its type and forbid reassignment. | Nim infers `int` from `3`. You could also write `let x: int = 3`. Both spellings forbid a later `x = 4`. The type annotation controls the type; `let` controls reassignment.
 «let» x = 3
-? Declare a mutable integer y without an initializer. | The colon introduces the type. An ordinary int starts at zero.
+? Declare a mutable integer y without an initializer. | There is no expression on the right from which to infer a type, so write it after `:`. Here `y` starts at `0`, and `var` lets you replace that value.
 var y«: int»
-? Assign x to the existing y. | A single equals sign assigns. No declaration keyword on reassignment.
+? Assign x to the existing y. | The right side supplies the current integer, `3`. Changing `y` later will leave `x` at `3`. Writing `var y` again would try to declare another name.
 y «=» x
-? Declare z as an int constant equal to 2 + 3. | const requires a compile-time initializer.
+? Declare z as an int constant equal to 2 + 3. | The compiler evaluates `2 + 3` and makes `z` available as `5` during compilation. Use `let` if the value is computed at run time but should be bound only once.
 «const» z: int = 2 + 3
 ? Give a and b the same float type. | Names before a shared colon take the same type.
 var a, b«: float»
 ! 2 | : auto | Without an initializer there is no type to infer for y.
 
 @@ Sections and unpacking | let section · var section · const section · _ · unpacking
-? Group two constants under a single keyword. | Indent the declarations. No colon follows the section keyword.
+? Group two constants under a single keyword. | The indentation puts both names under `const`. Think of the second line as `const q = p + 1`: it can already use `p`, so `q` is `2`. There is no colon after `const`.
 «const»
   p = 1
   q = p + 1
@@ -25,7 +25,7 @@ var a, b«: float»
 «var»
   m = x
   n = m + 1
-? Unpack the tuple into i and j. | Parentheses destructure. A bare comma-separated declaration does something else.
+? Unpack the tuple into i and j. | The parentheses on the left match positions on the right: `i` gets `x` and `j` gets `y`. Compare `var a, b: int`, where the comma groups two names under one type.
 let «(i, j)» = (x, y)
 ? Keep the second element as k; ignore the first. | A single underscore discards one binding.
 let («_», k) = (m, n)
@@ -36,11 +36,11 @@ let («_», k) = (m, n)
 let a = «0b101»
 ? Spell fifteen in octal. | The prefix contains the letter o, then base-eight digits.
 let b = «0o17»
-? Spell 255 in hexadecimal with uppercase digits. | The prefix is 0x. Both cases of A through F work.
+? Spell 255 in hexadecimal with uppercase digits. | Each `F` stands for 15. The left digit counts sixteens, so `0xFF` means `15 * 16 + 15`. The prefix chooses the base, not the storage width.
 let c = «0xFF»
 ? Group the digits of one million into thousands. | A single underscore separates adjacent digits without changing the value.
 let d = «1_000_000»
-? Give 7 an explicit unsigned eight-bit suffix with an apostrophe. | The suffix belongs to the literal. Do not put whitespace before it.
+? Give 7 an explicit unsigned eight-bit suffix with an apostrophe. | `7` and `7'u8` have the same value. The suffix makes the second literal a `uint8`, whose largest value is `255`. The apostrophe starts a suffix here; it needs no closing quote.
 let e = 7«'u8»
 ! 5 | 'u7 | The unsigned width suffixes are u8, u16, u32 and u64.
 
@@ -51,29 +51,29 @@ let i = 1«'i64»
 let f = 0.5«'f32»
 ? Type 2.0 as a 64-bit float using an apostrophe. | A floating literal can also take an explicit f64 suffix.
 let d = 2.0«'f64»
-? Write 1.5 times ten to the power minus three using lowercase e. | The exponent sign is attached to its digits.
+? Write 1.5 times ten to the power minus three using lowercase e. | The `-3` belongs to the exponent. Move the decimal point three places left to get `0.0015`. A minus before the entire literal would change the sign of the result.
 let small = 1.5«e-3»
-? Initialize an int16 variable to negative two. | Separate the assignment and minus tokens. A run of operator characters can form one operator.
+? Initialize an int16 variable to negative two. | The space separates two jobs: `=` introduces the initializer, then `-` negates `2`. With no space, Nim reads `=-` as one operator token before it tries to work out the types.
 var n: int16 «= -2»
 ! 5 | =-2 | The lexer can join adjacent operator characters into =-. Separate them.
 
 @@ Characters and strings | char · string · escapes · raw string · triple quotes
 ? Write the char literal for lowercase a. | Single quotes delimit one byte-sized char.
 let ch: char = «'a'»
-? Write the one-character string containing lowercase a. | Double quotes delimit a string even when its length is one.
+? Write the one-character string containing lowercase a. | `"a"` is a string of length one. Indexing that string changes the type of the expression: `s[0]` is the `char` value `'a'`. The quotes matter even for a single letter.
 let s: string = «"a"»
-? Escape a newline between a and b. | Ordinary strings process backslash escapes.
+? Escape a newline between a and b. | The two source characters `\n` produce one newline byte. The three bytes in `t` are the letter a, the newline, and the letter b.
 let t = "a«\n»b"
-? Keep the backslash and n literally with the raw prefix. | The r touches the opening quote. A doubled quote embeds a quote inside a raw string.
+? Keep the backslash and n literally with the raw prefix. | The `r` must touch the opening quote. Here `\` and `n` survive as separate bytes, so `raw.len` is `4` instead of `3`. To include a quote inside a raw string, double it.
 let raw = «r»"a\nb"
 ? Open a triple-quoted string containing a quoted x. | Three quotes at each end allow ordinary double quotes and line breaks inside.
 let triple = «"""»a "x" b"""
 ! 1 | "a" | A string literal does not initialize a char.
 
 @@ Names and comments | backticks · style insensitivity · # · ## · #[ ]#
-? Use the keyword type as a variable name. | Backticks quote an identifier. Single quotes would start a char literal.
+? Use the keyword type as a variable name. | Backticks tell Nim to treat the enclosed token as a name. The name refers to the integer `2`. To read it again, use backticks again; bare `type` starts a type declaration.
 let «`type`» = 2
-? Refer to firstName with lowercase words separated by an underscore. | After the first character, ordinary identifier comparison ignores underscores and ASCII case.
+? Refer to firstName with lowercase words separated by an underscore. | Compare the first letters exactly. For the rest, ignore underscores and ASCII case. Both spellings begin with `f`, so they resolve to one binding. `FirstName` starts with a different letter case.
 let firstName = "x"
 let s = «first_name»
 ? Start an ordinary line comment after 3. | One hash comments out the rest of its line.

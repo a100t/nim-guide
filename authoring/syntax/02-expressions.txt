@@ -1,12 +1,12 @@
 Expressions & calls
 @@ Arithmetic | div · mod · / · +% · unary minus
-? Take the integer quotient of 7 and 2. | div truncates toward zero. It is a word operator.
+? Take the integer quotient of 7 and 2. | `7 div 2` gives the integer `3`. Truncation goes toward zero, so `-7 div 2` gives `-3`, even though the next lower integer is `-4`.
 let q = 7 «div» 2
-? Take the integer remainder. | mod is the remainder operator, not the percent sign.
+? Take the integer remainder. | `mod` gives the part left after integer division. Here `r` is `1`: putting the pieces back together gives `q * 2 + r == 7`.
 let r = 7 «mod» 2
-? Divide 7 by 2 for a floating result. | A slash selects floating division here.
+? Divide 7 by 2 for a floating result. | With the same two integers, `/` gives `3.5`. The operator selects floating division. Converting `7 div 2` to a float afterward would give `3.0` because the fraction is already gone.
 let f: float = 7 «/» 2
-? Use wrapping signed addition. | The percent sign is part of the operator token.
+? Use wrapping signed addition. | `high(int)` is the largest signed integer of this width. Adding one with `+%` wraps to `low(int)`. The percent sign belongs to the addition operator; it does not request a remainder.
 let w = high(int) «+%» 1
 ? Negate the sum of q and r. | Parenthesize the whole operand of the prefix minus.
 let n = «-(q + r)»
@@ -17,28 +17,28 @@ let n = «-(q + r)»
 let a = 2 «==» 2
 ? Test them for inequality. | An exclamation mark followed by equals is one token.
 let b = 2 «!=» 3
-? Negate b and require a as well. | Prefix not binds to b before and combines the results.
+? Negate b and require a as well. | Group it as `a and (not b)`. Here both inputs are true, so negating `b` makes the result false. If `a` were false, `and` would skip the right operand entirely.
 let c = a «and not» b
 ? Accept either a or b, including both. | Boolean or skips its right side if the left side is true.
 let d = a «or» b
-? Accept exactly one of a and b. | xor on bool is true when the operands differ.
+? Accept exactly one of a and b. | With two true inputs, `or` gives true and `xor` gives false. They differ precisely when both inputs are true. Unlike boolean `or`, `xor` needs both values.
 let e = a «xor» b
 ! 3 | && ! | The built-in logical operators are words.
 
 @@ Bits and shifts | shl · shr · bitwise and · bitwise or · bitwise xor
-? Shift an unsigned byte left three bits. | shl shifts left. The first operand determines the result width.
+? Shift an unsigned byte left three bits. | The single set bit moves from position zero to position three. `00000001` becomes `00001000`, worth `8`. The left operand is a byte, so the result is still a byte.
 let a = 1'u8 «shl» 3
 ? Shift a right one bit. | shr fills high bits with zero for this unsigned operand.
 let b = a «shr» 1
 ? Keep the low four bits of a. | With integer operands, and is bitwise.
 let c = a «and» 0x0F'u8
-? Combine the set bits of a and b. | Integer or is the bitwise union.
+? Combine the set bits of a and b. | `a` has bit three set and `b` has bit two set. Integer `or` keeps a bit if either operand has it, so `d` is `00001100`, or `12`.
 let d = a «or» b
-? Toggle bit zero in d. | xor flips each position selected by the mask.
+? Toggle bit zero in d. | A `1` in the mask flips the corresponding bit; a `0` leaves it alone. The mask here changes `12` to `13`. Applying the same mask again gives `12` back.
 let e = d «xor» 1'u8
 
 @@ Strings and updates | $ · & · += · *= · inc
-? Convert 12 to text using the prefix operator. | A dollar sign selects the string conversion overload.
+? Convert 12 to text using the prefix operator. | `$12` produces the string `"12"`. To format the result of a larger expression, group it: `$(1 + 2)` adds first and produces `"3"`.
 let digits = «$»12
 ? Concatenate x and digits. | An ampersand joins strings.
 let s = "x" «&» digits
@@ -47,12 +47,12 @@ var n = 2
 n «+=» 3
 ? Double n in place. | The left side must name a writable location.
 n «*=» 2
-? Increment n by two with a command-style call. | inc is callable. The comma separates the amount from its destination.
+? Increment n by two with a command-style call. | `inc n, 2` and `inc(n, 2)` call the same procedure. The earlier updates took `n` from `2` to `5` to `10`. This call changes it to `12` in place.
 «inc n, 2»
 ! 2 | + | String concatenation uses the ampersand overload.
 
 @@ Grouping and layout | parentheses · continuation · semicolon · trailing comma · block expression
-? Multiply the sum of 1 and 2 by 3. | Parentheses override multiplication precedence.
+? Multiply the sum of 1 and 2 by 3. | Grouping the addition produces `3 * 3`, hence `9`. Drop the parentheses and the multiplication binds first: `1 + 6` gives `7`.
 let a = «(1 + 2)» * 3
 ? Continue an addition on the next indented line. | Leave the infix operator at the end of the unfinished line.
 let b = 1 «+»
@@ -62,7 +62,7 @@ var x, y: int
 x = 1«;» y = 2
 ? Keep a trailing comma in the array literal. | The last comma is permitted before the closing bracket.
 let xs = [x, y«,»]
-? Use a local statement block as an initializer. | The last expression supplies the value; names inside stay local.
+? Use a local statement block as an initializer. | The block first binds `t` to `3`, then evaluates `t * t`. That final expression gives `z` the value `9`. Outside the indentation you can still use `z`, but the name `t` is out of scope.
 let z = «block:»
   let t = x + y
   t * t
@@ -73,9 +73,9 @@ func f(x, y: int): int = x + y
 let a = f«(1, 2)»
 ? Call echo with 1 and 2 as a command statement. | Command syntax still uses a comma between arguments. Use parentheses for a multi-argument call inside an initializer.
 «echo 1, 2»
-? Put a in the first argument position with dot syntax. | a.f(2) rewrites to f(a, 2).
+? Put a in the first argument position with dot syntax. | Move the receiver inside the parentheses: `a.f(2)` means `f(a, 2)`. Since `a` is `3`, the function adds `3 + 2` and `c` becomes `5`. The dot does not require a method declaration.
 let c = «a.f(2)»
-? Pass y first and x second, both by name. | Named call arguments use equals, not the colon of an object field.
+? Pass y first and x second, both by name. | The names determine the binding even though the order is reversed: `x` gets `1`, `y` gets `2`. Use `=` at a named procedure call and `:` in a field initializer such as `Point(x: 1, y: 2)`.
 let d = f(«y = 2, x = 1»)
 ? Call the plus operator like an ordinary routine. | Backticks turn the operator into a routine name.
 let e = «`+`»(a, c)

@@ -9,6 +9,7 @@ The active authoring source is `authoring/syntax/`. `index.html` is the current 
 Keep the syntax and drill indexes separate in every edition. The reference lists one link per topic, including standard-library topics. No drill links or mode buttons under the chapter entries. Use the dedicated Drills directory for practice navigation in PDF, HTML and README.
 
 - Each numbered text file contains six `@@` sheets. Each sheet is one complete Nim module, split into five successive forms. Each `?` line gives the prompt, a separator ` | ` and the rule. Put `«…»` around the exact tokens to recall. The containing line is also a whole-line drill. Keep the indentation outside the markers. Both exercises must reconstruct the original source.
+- Explain the effect of the syntax, not just its name. Use one concrete substitution, intermediate value or minimal contrast where it helps. Keep it local to the form. Put short code fragments in backticks for inline highlighting. Don't repeat the prompt as the explanation.
 - An optional `!` line names a form number, rejected substitution and reason. The replacement must fail under `nim check` in the same module. An expression that parses but might fail at runtime is not a valid rejection.
 - Library sheets start with `> import std/...` after the header and add `= expression | expected` after each form. Each becomes a `doAssert` immediately after the snippet. Use stable expected values, never unspecified hash order or local timezone. In Results mode the entire right-hand side becomes the blank.
 - `marks.txt` links punctuation and contrasts to actual lines by `sheet.form`, independent of page numbers. `mix.txt` holds groups of five independent prompts in the same notation. Each uses the actual marked line from its sheet. A mixed prompt must include enough context to answer without seeing earlier items.
@@ -30,6 +31,10 @@ The 108 sheets contain 540 forms. The PDF has forms on pp. 11–118, gaps on pp.
 - v20: each of 48 independent five-card mixed rounds has a browser feedback toggle. `recall exam 20` draws from the 240 mixed cards, suppresses hints and retries, then prints missed keys after the score. Exam misses use the original mix IDs so a later `review` can clear them. The deck has 1,921 cards. The browser has 1,975 response fields because each of the 24 blocks spans multiple lines.
 
 The v20 PDF starts forms on p. 13, gaps on p. 145, symbols on p. 277, A–Z on p. 286, imports on p. 308, results on p. 312, lines on p. 360, repairs on p. 492, mixed rounds on p. 518, blocks on p. 567 and native practice on p. 616. Use the dynamic page calculations for later editions.
+
+## Edition 22
+
+All 132 sheets include revised explanations. The 24 block answers have a `> ` line after the header that explains why the code passes its check. Keep this text out of the prompt, indentation hint and starter file. The PDF and browser audits compare the rendered notes with their authoring inputs. `mix.txt` and `marks.txt` now point at the prefix parser, interpolation and Unicode sheets in their actual order (64, 65, 66).
 
 ## Check and build from the repository root
 

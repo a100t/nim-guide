@@ -10,3 +10,4 @@ Adds 60 forms for mutation, control flow, implicit iterators, overloads, referen
 Adds 60 checked library calls on characters, strings, parsing, configuration, sets of bits, enums, type traits and sequence groups.
 48 mixed rounds and an exam mode. Delay feedback until the end, then recall only the missed spellings.
 Separate Syntax and Drills indexes. Each syntax topic has one link. Pick a practice mode in Drills.
+Clearer explanations beneath the code, with intermediate values, equivalent spellings and one-token contrasts.

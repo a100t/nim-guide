@@ -59,6 +59,7 @@ main:has(.round:target) .sheet{display:none}
 section{padding:1rem 0 .6rem;border-bottom:1px solid var(--line)}
 pre,code,input[type=text]{font:1rem/1.52 'Cascadia Mono',Consolas,monospace;tab-size:2;font-variant-ligatures:none}
 code{color:var(--sea);overflow-wrap:anywhere}
+.rule{line-height:1.58}.rule code{font-size:.95em;font-weight:600;white-space:pre-wrap}
 pre{display:block;background:var(--ink);color:#f8fafc;border-radius:.55rem;padding:.85rem;margin:.4rem 0 .65rem;overflow:auto;white-space:pre}
 .k,.kd,.kr,.kn,.kc,.o,.ow{color:#cebaff}.s,.s1,.s2,.se,.sa{color:#ffdf87}.mi,.mf,.mh,.mb,.mo{color:#ffb392}.nf,.nb,.kt,.nc{color:#8ef3dc}.c,.c1,.cm,.cs{color:#c2d8dd}
 aside{border-left:4px solid #ce580d;padding:.5rem 0 .2rem .85rem;margin:1rem 0}aside small{color:#9e400d}

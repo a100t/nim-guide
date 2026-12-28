@@ -11,7 +11,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-EDITION = 'nim-v21'
+EDITION = 'nim-v22'
 VERSION = '2.4.2'
 GAP = '___'
 
@@ -109,6 +109,7 @@ def read_sheets():
             for item in items:
                 desc, marked = item.rstrip().split('\n',1)
                 prompt, note = desc.split(' | ')
+                assert note.count('`') % 2 == 0, (title,note)
                 assert marked.count('«') == marked.count('»') == 1, marked
                 marked, _, check = marked.partition('\n= ')
                 assert bool(check) == bool(imports), (title, prompt)

@@ -8,7 +8,7 @@ x.«setBit(3)»
 ? Ask whether position three is set. | testBit returns a boolean and leaves the byte unchanged.
 let yes = x.«testBit(3)»
 = yes | true
-? Toggle position zero. | An unset bit becomes set. The bit at position three stays set.
+? Toggle position zero. | Before this call the byte is `00001000`. Flipping the rightmost bit gives `00001001`, or `9`. Another flip would take it back to `8`; setting the bit a second time would leave `9` unchanged.
 x.«flipBit(0)»
 = x | 9'u8
 ? Count the one bits. | countSetBits counts positions, irrespective of the lengths of the runs between them.
@@ -21,7 +21,7 @@ x.«clearBit(3)»
 
 @@ Whole-word bits | countLeadingZeroBits · countTrailingZeroBits · parityBits · rotateLeftBits · rotateRightBits
 > import std/bitops
-? Count the leading zeros of x. | The unsigned eight-bit suffix matters. In a wider type the same value has more leading zeros.
+? Count the leading zeros of x. | Read `00101000` from the left until you meet a one. There are two zeros before it. Storing the same number in a `uint16` would add eight leading zeros, so the answer would be `10`.
 let x = 0b0010_1000'u8
 let a = x.«countLeadingZeroBits»
 = a | 2
@@ -31,7 +31,7 @@ let b = x.«countTrailingZeroBits»
 ? Obtain the parity bit of x. | An even population of one bits produces zero. An odd population produces one.
 let p = x.«parityBits»
 = p | 0
-? Rotate the byte 10000001 left one place. | The old top bit reappears at the bottom. A left shift would discard it.
+? Rotate the byte 10000001 left one place. | An eight-bit shift to the left would drop the high bit and leave `00000010`. Rotation puts that bit back at the low end, giving `00000011`. That one-bit difference explains the result `3` instead of `2`.
 let y = 0x81'u8.«rotateLeftBits(1)»
 = y | 3'u8
 ? Undo that rotation by rotating one place to the right. | Rotation preserves the unsigned width and the number of set bits.
@@ -49,7 +49,7 @@ const b = «arity(seq[float])»
 ? Count the generic parameters of an array of three bytes. | The index type and the element type occupy distinct positions.
 const c = «arity(array[3, byte])»
 = c | 2
-? Recover the generic constructor from Box[int]. | genericHead extracts the user-defined type constructor. Apply a new type argument to specialize it again.
+? Recover the generic constructor from Box[int]. | `Box[int]` already chose an element type. `genericHead` retrieves the part before the brackets, `Box`. Applying `[string]` to that constructor gives a new type with a string field. No integer value is converted.
 type Box[T] = object
   v: T
 type Head = «genericHead(Box[int])»
@@ -70,7 +70,7 @@ const n = «enumLen(E)»
 ? Get the declared ordinal of eb. | ord preserves the explicit integer code.
 const ordinal = «ord(eb)»
 = ordinal | 5
-? Get the zero-based declaration position of eb. | symbolRank closes the gaps for indexing a dense collection.
+? Get the zero-based declaration position of eb. | In declaration order the three members have ranks `0, 1, 2`, but their explicit ordinals are `2, 5, 10`. For `eb`, rank `1` fits a three-slot array; using ordinal `5` as the index would be out of bounds.
 const rank = «symbolRank(eb)»
 = rank | 1
 ? Recover the identifier spelling of ec. | symbolName reports the declared name rather than an ordinal.
@@ -86,10 +86,10 @@ for e in «items(E)»: codes.add ord(e)
 ? Collect a countdown from 5 through 1. | The descending iterator still yields both endpoints.
 let xs = «toSeq(countdown(5, 1))»
 = xs | @[5, 4, 3, 2, 1]
-? Divide xs into two ordered groups with distribute. | The first argument after the receiver specifies the group count. The first group receives the extra element.
+? Divide xs into two ordered groups with distribute. | The `2` tells Nim how many groups to make, not how many elements belong in each. Five elements split into two groups leave one extra. The first group gets three items and the second gets two, in input order.
 let groups = xs.«distribute(2)»
 = groups | @[@[5, 4, 3], @[2, 1]]
-? Project each group to its length with mapIt. | Here it denotes an inner sequence, so its length is the number of integers in one group.
+? Project each group to its length with mapIt. | `groups.len` would give the single number `2`. In `groups.mapIt(it.len)`, `it` is first `@[5, 4, 3]` and then `@[2, 1]`. Their separate lengths become the sequence `@[3, 2]`.
 let sizes = groups.«mapIt(it.len)»
 = sizes | @[3, 2]
 ? Select the first inner element of every group with mapIt. | Both groups are nonempty for these five elements and two groups.
@@ -109,10 +109,10 @@ let u = «a + b»
 ? Intersect a and b with the named procedure. | The intersection contains only the member common to both operands.
 let shared = «intersection(a, b)»
 = shared | [3].toHashSet
-? Remove the elements of b from a with the named procedure. | Difference is directional: only the left side supplies candidate values.
+? Remove the elements of b from a with the named procedure. | Start from `a` and remove its shared member, `3`. That leaves `1` and `2`. Reversing the arguments would start from `b` and leave only `4`. The order of the arguments changes the answer.
 let left = «difference(a, b)»
 = left | [1, 2].toHashSet
-? Compute the symmetric difference in one named call. | Keep values present in exactly one operand. The shared value three drops out.
+? Compute the symmetric difference in one named call. | Combine the two one-sided differences: `1` and `2` belong only to `a`, while `4` belongs only to `b`. The result excludes `3`, the one value a union would also keep. Compare the sets directly because their display order can vary.
 let either = «symmetricDifference(a, b)»
 = either | [1, 2, 4].toHashSet
 ? Test whether the left-only set and b have no common element. | disjoint returns bool directly. The two sets need not be the same size.

@@ -189,6 +189,12 @@ def code(text):
     return '<pre>'+highlight(text,lexer,formatter).rstrip()+'</pre>'
 
 
+def explanation(note):
+    text = ''.join(f'<code>{escape(part)}</code>' if i%2 else escape(part)
+                   for i,part in enumerate(note.split('`')))
+    return f'<p class="rule">{text}</p>'
+
+
 def reveal(name, kind, label, body):
     # Unlike <details>, these controls participate in native form reset.
     return (f'<div class="reveal {kind}"><input type="checkbox" id="{name}">'
@@ -218,7 +224,7 @@ def drill(s, i, f, mode):
         prompt = 'Predict the missing value.'
     check = f'<pre class="check">{escape(f.assertion(mode=="result"))}</pre>' if f.expected else ''
     solution = code(f.assertion()) if mode=='result' else code(f.code)
-    answer = reveal('a-'+identity,'solution','Result' if mode=='result' else 'Form',solution+'<p>'+escape(f.note)+'</p>')
+    answer = reveal('a-'+identity,'solution','Result' if mode=='result' else 'Form',solution+explanation(f.note))
     return (f'<div class="{mode} practice"><p>{escape(prompt)}</p>{cue}{code(task)}{check}'
             + field(key,f'{s.n}.{i} {mode}',placeholder) + hint + answer + '</div>')
 
@@ -253,7 +259,7 @@ def round_html(prefix, heading, groups, instruction, names=None):
             key = f'{target}-{j}'
             parts.append(f'<section class="practice"><b>{j} · {c.ref}</b>{code(c.task)}<p>{escape(c.prompt)}</p>')
             parts.append(field(c.key,key,'Type the corrected line' if prefix=='fix' else 'Missing syntax'))
-            answer = code(c.task.replace(GAP,c.key) if prefix=='mix' else c.key) + f'<p>{escape(c.note)}</p>' + link(f's{c.sheet}',f'Form {c.ref} →')
+            answer = code(c.task.replace(GAP,c.key) if prefix=='mix' else c.key) + explanation(c.note) + link(f's{c.sheet}',f'Form {c.ref} →')
             parts.append(reveal(key,'solution','Answer and rule',answer)+'</section>')
         next_link = link(f'{prefix}{i+1}','Next round →') if i<len(groups) else link('map','Finish')
         parts.append('<p class="unblind">Uncheck “Hide feedback” above to see your results.</p>')
@@ -290,7 +296,7 @@ def block_html(items):
         out.append('<p class="complete">All lines match.</p>')
         out.append(reveal(b.name+'-hint','hint','Indentation','<p>Leading spaces: '+b.indent+'</p>'))
         out.append(reveal(b.name+'-tests','hint','Executable check',code(b.tests)))
-        out.append(reveal(b.name+'-answer','solution','Complete answer',code(b.code)+link(f's{b.sheet}','Related sheet →')))
+        out.append(reveal(b.name+'-answer','solution','Complete answer',code(b.code)+explanation(b.note)+link(f's{b.sheet}','Related sheet →')))
         nxt = link(items[i+1].name,'Next →') if i+1<len(items) else link('map','Finish')
         out.append('<footer>'+link('blocks','All blocks')+'<button type="reset">Reset</button>'+nxt+'</footer></form>')
     return '\n'.join(out)
@@ -308,7 +314,7 @@ def sheet_html(s, routes, repair_links):
     parts.append(tracker(5))
     for i, f in enumerate(s.forms,1):
         check = f'<pre class="check">{escape(f.assertion())}</pre>' if f.expected else ''
-        parts.append(f'<section id="f{s.n}-{i}"><b>{s.n:02}.{i}</b><div class="answer">{code(f.code)}{check}<p>{escape(f.note)}</p></div>')
+        parts.append(f'<section id="f{s.n}-{i}"><b>{s.n:02}.{i}</b><div class="answer">{code(f.code)}{check}{explanation(f.note)}</div>')
         parts.extend(drill(s,i,f,mode) for mode in modes(s)[1:])
         parts.append('</section>')
     if s.trap:
@@ -385,6 +391,19 @@ def html(sheets):
 
 def q(s):
     return dumps(s,ensure_ascii=False)
+
+
+def printed_note(note):
+    parts = []
+    for i,text in enumerate(note.split('`')):
+        if not text:
+            continue
+        if i%2:
+            token = f'word({q(text)})'
+            parts.append('#'+(f'box({token})' if len(text)<=14 else token))
+        else:
+            parts.append(f'#text({q(text)})')
+    return ''.join(parts)
 
 
 def book(sheets):
@@ -505,7 +524,7 @@ def book(sheets):
             if f.expected:
                 out.append(f'#listing({q(f.assertion(predict))}, dark: false)')
             if not predict:
-                out.append(f'#text({q(f.prompt if drill or line else f.note)})\n')
+                out.append(printed_note(f.prompt if drill or line else f.note)+'\n')
             if line and f.cue:
                 out.append(f'#text(size: 11.6pt, fill: sea, {q("Given: "+f.cue)})\n')
         if s.trap and mode=='Forms':
@@ -602,6 +621,7 @@ def book(sheets):
     for b in units:
         begin(f'Block {b.number:02}  /  answer',b.title)
         out.append(f'#listing({q(b.code)})')
+        out.append(printed_note(b.note)+'\n')
         out.append(f'#text({q("Leading spaces: "+b.indent)})')
         out.append('#bar("Check")')
         out.append(f'#listing({q(b.tests)}, dark: false)')

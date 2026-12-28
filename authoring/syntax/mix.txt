@@ -23,7 +23,7 @@ Positions and lengths
 15.2 Stop before 3, starting at zero.
 22.1 Take the last element with an end-relative index.
 20.2 Start at 1, end at 3 and store characters.
-65.3 Take two UTF-8 code points starting at position one.
+66.3 Take two UTF-8 code points starting at position one.
 71.2 Locate the insertion position after all threes.
 
 Signs and bases
@@ -71,7 +71,7 @@ Ways to leave
 Case, quote and escape
 5.3 Insert a single newline escape.
 85.5 Write a raw literal containing a, double quote, b.
-64.5 Emit literal braces around x with no interpolation.
+65.5 Emit literal braces around x with no interpolation.
 97.3 Uppercase just the initial ASCII character.
 6.2 Refer to firstName in lowercase with an underscore.
 
@@ -106,7 +106,7 @@ Three meanings of a pair
 Text fragments
 61.4 Name the option that permits only one cut.
 62.2 Find the last dot using a char argument.
-66.2 Start scanning at offset two with a named parameter.
+64.2 Start scanning at offset two with a named parameter.
 98.3 Preserve trailing whitespace while removing leading whitespace.
 99.4 Copy bytes up to the comma into val, starting at i.
 

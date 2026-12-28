@@ -56,7 +56,7 @@ slot | Read a default or insert one | 73.4 74.3
 
 Similar standard-library calls
 split | Whitespace runs or one separator | 61.2 61.3
-int | Whole string or consumed prefix | 63.1 66.1
+int | Whole string or consumed prefix | 63.1 64.1
 % | JSON literal or single value | 81.1 81.2
 map | Ordinary or optional result | 79.4 79.5
 pop | Insert first or remove first | 78.4 78.5

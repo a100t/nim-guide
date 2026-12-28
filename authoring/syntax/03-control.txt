@@ -4,15 +4,15 @@ Control flow
 var n = 3
 «if n < 0:»
   n = -n
-? Add a second condition for zero to this branch. | elif is one keyword and aligns with if.
+? Add a second condition for zero to this branch. | Align `elif` with `if` to make them one chain. Here `n` starts at `3`, so the first arm increments it to `4` and the second test never runs. A second `if` would run a fresh test.
 if n > 0: inc n
 «elif» n == 0: n = 1
 ? Add an unconditional final arm. | else takes a colon without a condition.
 if n < 2: n = 2
 «else:» dec n
-? Bind a to 1 for positive n and 0 otherwise. | A value-producing if needs an else and compatible branch values.
+? Bind a to 1 for positive n and 0 otherwise. | Everything after `=` supplies one value. Only the selected arm runs, but both arms must give `a` a compatible type. Without `else`, what value would `a` get when `n` is zero?
 let a = «if n > 0: 1 else: 0»
-? Select a branch at compile time if int is eight bytes. | when requires a compile-time condition.
+? Select a branch at compile time if int is eight bytes. | The compiler knows `sizeof(int)` for the target machine. It keeps just one declaration of `bits` and skips checking the other branch. Use `if` when the decision depends on a runtime value.
 «when» sizeof(int) == 8:
   const bits = 64
 else:
@@ -25,7 +25,7 @@ let n = 2
 «case n»
 of 0: discard
 else: discard
-? Give zero and two a shared arm. | Commas separate labels. Each arm has a single colon.
+? Give zero and two a shared arm. | `of 0, 2:` names exactly two alternatives. It matches the current `n` of `2` and skips `else`. The similar-looking range `of 0..2:` would also accept `1`.
 case n
 of «0, 2»: discard
 else: discard
@@ -33,7 +33,7 @@ else: discard
 case n
 of «1..4»: discard
 else: discard
-? Bind s to a case expression selecting n. | Each selected arm supplies the value after its colon.
+? Bind s to a case expression selecting n. | The entire `case` sits on the right of `=`. With `n == 2`, the zero arm doesn't match, so `else` supplies `"b"`. Both possibilities are strings, which gives `s` its type.
 let s = «case n»
   of 0: "a"
   else: "b"
@@ -46,11 +46,11 @@ of false: discard
 @@ Loop headers | for · .. · ..< · countup · countdown · while
 ? Iterate i from 0 through 3, inclusive. | The two-dot range includes the upper endpoint.
 for i in «0..3»: discard
-? Iterate i from 0 up to but excluding 3. | The less-than sign belongs to the range operator.
+? Iterate i from 0 up to but excluding 3. | `0..3` visits `0, 1, 2, 3`. `0 ..< 3` visits `0, 1, 2`. This makes `0 ..< xs.len` convenient for zero-based indices: the length itself is never an index, and length zero gives no iterations.
 for i in «0 ..< 3»: discard
 ? Step upward from 1 through 7 by 2. | The third argument of countup is the step size.
 for i in «countup(1, 7, 2)»: discard
-? Step downward from 7 through 1 by 2. | Use a positive step size with countdown.
+? Step downward from 7 through 1 by 2. | `countdown` determines the direction. The positive `2` is how much to subtract each time, giving `7, 5, 3, 1`. A plain `7..1` range would perform no iterations.
 for i in «countdown(7, 1, 2)»: discard
 ? Repeat while n is nonzero. | The condition is a bool. There is no implicit integer truth test.
 var n = 3
@@ -59,29 +59,29 @@ var n = 3
 ! 5 | while n: | An int cannot serve as a bool here.
 
 @@ Loop bindings | items · pairs · mitems · mpairs · tuple loop
-? Bind one element to x. | A single loop variable requests items for an ordinary sequence.
+? Bind one element to x. | On this sequence, `for x in xs` uses `items(xs)`. The first `x` is `3`, the second is `4`. Neither binding includes the position.
 var xs = @[3, 4]
 for «x» in xs: discard x
-? Bind the index i and value x. | Two separate names request pairs, with the index first.
+? Bind the index i and value x. | Two separate names ask for `pairs(xs)`. The first iteration binds `i = 0` and `x = 3`. On the second, `i = 1` and `x = 4`. The sequence still stores just the integers.
 for «i, x» in xs: discard i + x
-? Bind a writable x using dot syntax. | mitems yields the actual variable slots.
+? Bind a writable x using dot syntax. | `mitems` lets `x` stand for the storage of each element. On the first pass, `inc x` has the same effect as `inc xs[0]`. Both updates together leave `xs` equal to `@[4, 5]`.
 for x in xs.«mitems»: inc x
-? Bind index and writable element using dot syntax. | mpairs yields both the position and a mutable element.
+? Bind index and writable element using dot syntax. | `mpairs` gives you the index from `pairs` and the writable element from `mitems`. Starting with `@[4, 5]`, add zero to the first slot and one to the second. The result is `@[4, 6]`.
 for i, x in xs.«mpairs»: x += i
-? Destructure each tuple element into a and b. | Parentheses make this one pattern. Without them the loop asks for index and item.
+? Destructure each tuple element into a and b. | On the first pass, `for (a, b) in ts` unpacks `1` and `2`, so `a + b` gives `3`. With `for a, b in ts`, `a` would be index `0` and `b` the tuple `(1, 2)`. The same addition would then fail to compile.
 let ts = [(1, 2), (3, 4)]
 for «(a, b)» in ts: discard a + b
 ! 3 | items | An items binding cannot be passed to inc as a variable.
 
 @@ Exits and labels | break · continue · block · return · discard
-? Skip just this iteration when i is 1. | continue resumes at the next iteration of the innermost loop.
+? Skip just this iteration when i is 1. | When `i` reaches `1`, `continue` skips the `echo` and asks for the next value. This prints `0` and `2`. Replace it with `break` and only `0` prints.
 for i in 0..2:
   if i == 1: «continue»
   echo i
 ? Leave the innermost loop unconditionally. | A bare break exits one loop or block.
 while true:
   «break»
-? Exit the enclosing block named outer. | Give the block a name before its colon. Refer to it without a colon after break.
+? Exit the enclosing block named outer. | Put the label before `:` when opening the block. `break outer` jumps past everything nested under that label. A plain `break` here would leave just the `for` loop.
 block outer:
   for i in 0..2:
     «break outer»
@@ -93,10 +93,10 @@ func f(): int =
 ! 3 | break inner | The label on break must name an enclosing block.
 
 @@ Exceptions and cleanup | try · except · as · raise · finally · defer
-? Construct a ValueError with message x and raise it. | raise takes an exception reference; newException constructs one.
+? Construct a ValueError with message x and raise it. | Two operations happen on one line. `newException` builds the exception and stores `"x"` as its message. `raise` stops normal execution and looks for a matching handler.
 proc fail() =
   raise «newException(ValueError, "x")»
-? Catch ValueError and bind the exception as e. | The bound exception is available in that handler.
+? Catch ValueError and bind the exception as e. | `ValueError` selects which errors to catch. `as e` gives this particular exception a local name. Reading `e.msg` retrieves the `"x"` passed to `newException` above.
 try: fail()
 «except ValueError as e:» echo e.msg
 ? Catch either ValueError or IOError with one arm. | Separate exception types by a comma.
@@ -105,7 +105,7 @@ except «ValueError, IOError»: discard
 ? Add the arm that runs when leaving the try. | finally aligns with try; it takes no exception type.
 try: discard
 «finally:» discard
-? Schedule a statement at scope exit. | Defer attaches to the enclosing scope at the point execution reaches it.
+? Schedule a statement at scope exit. | Calling `p()` would print `1` and then `2`. Reaching `defer` schedules the second print; it doesn't run it yet. Even a `return` immediately after `echo 1` would still run the scheduled print.
 proc p() =
   «defer:» echo 2
   echo 1

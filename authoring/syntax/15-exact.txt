@@ -4,9 +4,9 @@ Literal & expression details
 const quoteChar = «'\''»
 ? Write a one-character string containing a backslash. | Two consecutive backslashes in an ordinary string produce one backslash.
 const slash = «"\\"»
-? Write uppercase A as a two-digit hexadecimal char escape. | The x escape consumes exactly two hexadecimal digits.
+? Write uppercase A as a two-digit hexadecimal char escape. | Read `\x41` as a single byte written in hexadecimal. Four sixteens plus one gives decimal `65`, the same byte as `'A'`. Both hex digits are part of the escape.
 const a = '«\x41»'
-? Encode lowercase lambda with a four-digit Unicode escape, using uppercase hex letters. | A Unicode escape in a string expands to the UTF-8 encoding of its code point.
+? Encode lowercase lambda with a four-digit Unicode escape, using uppercase hex letters. | `\u03BB` identifies the code point `λ`. When Nim puts it into the string, it uses the two UTF-8 bytes `CE BB`. Compare `\x41` above, which specifies one byte directly.
 const greek = "«\u03BB»"
 ? Use a raw string to spell a double quote between a and b. | In an r-prefixed string, two adjacent quotes stand for one literal quote.
 const raw = «r"a""b"»
@@ -24,7 +24,7 @@ const first = «low(E)»
 const last = «E.high»
 ? Get the successor of red. | succ moves forward one ordinal position by default.
 const mid = «succ(red)»
-? Step back two positions from blue. | The second argument to pred is the distance, without a minus sign.
+? Step back two positions from blue. | `pred` already means move backward, so the distance is positive. Starting at `blue`, one step gives `green` and two give `red`. The default distance for both `pred` and `succ` is one.
 const back = «pred(blue, 2)»
 ? Turn green into its ordinal and back to E in one expression. | ord returns an integer. E converts the valid ordinal back to the enum type.
 const restored = «E(ord(green))»
@@ -34,12 +34,12 @@ static:
 ! 3 | pred(red) | This constant expression steps below the first member of E.
 
 @@ Enum-indexed arrays | enum index · array bounds · explicit indices · indexed initializer · index range
-? Use Key as the array index type and int as the element type. | The index type occupies the first position. Here its two members determine the length.
+? Use Key as the array index type and int as the element type. | `Key` supplies two possible indices: `left` and `right`. The array therefore contains two integers. You select the first one with `a[left]`; a literal `0` has the wrong type despite having the same ordinal.
 type Key = enum left, right
 var a: «array[Key, int]»
 ? Write 3 at the index left. | The index is an enum value. Do not convert it to an integer.
 «a[left] = 3»
-? Use an explicit label for each array entry. | Inside square brackets the colon separates the index and value. Labels follow consecutive positions.
+? Use an explicit label for each array entry. | The colon pairs each index with its initial value. The loop below adds `b[left]` to `a[left]`, giving `3 + 2 = 5`. On the right it adds `5` to the default `0`. Both slots end up equal.
 const b = [«left: 2, right: 5»]
 ? Iterate through every valid index of a using its bounds. | The loop variable has type Key because both endpoints do.
 for k in «a.low .. a.high»:
@@ -55,11 +55,11 @@ c[-1] = 'x'
 const a = {'a', 'b'}
 const b = {'a'..'c'}
 const contained = a «<=» b
-? Require a proper subset instead. | The strict relation also requires the sets to differ.
+? Require a proper subset instead. | All of `a` is in `b`, and `b` also contains `'c'`. Both `<` and `<=` are true here. Compare a set with itself to expose the difference: `a <= a` is true but `a < a` is false.
 const proper = a «<» b
 ? Subtract the members of a from b. | Set subtraction is directional. The result here is the singleton containing c.
 const onlyB = «b - a»
-? Express the symmetric difference using two differences and one union. | Keep the two exclusive parts. Parentheses make the operands of the union explicit.
+? Express the symmetric difference using two differences and one union. | `a - b` is empty because every member of `a` also occurs in `b`. The reverse difference `b - a` contains only `'c'`. Their union keeps exactly the members that occurred on one side.
 const either = «(a - b) + (b - a)»
 ? Count the distinct members of either with card. | A built-in set has no repeated entries. card returns the membership count.
 const count = «card(either)»
@@ -69,10 +69,10 @@ static:
 ! 3 | b - 'a' | Set difference requires another set. To remove one character, put it in braces.
 
 @@ Nested tuple patterns | nested tuple · tuple unpacking · ignored position · positional field · tuple update
-? Unpack 1 as a and the inner elements as b and c. | The pattern on the left mirrors the nesting of the value on the right.
+? Unpack 1 as a and the inner elements as b and c. | Start with the outer pair. Its first position gives `a = 1`; its second holds the entire pair `(2, 3)`. The inner pattern then gives `b = 2` and `c = 3`. A flat triple asks for three outer positions.
 let nested = (1, (2, 3))
 let «(a, (b, c))» = nested
-? Keep only the last nested value as tail. | Each underscore discards exactly one position at its own nesting level.
+? Keep only the last nested value as tail. | The outer underscore skips `1`. The inner one skips `2`, leaving `tail` bound to `3`. In the shorter pattern `(_, tail)`, the name would instead receive the pair `(2, 3)`.
 let «(_, (_, tail))» = nested
 ? Get the same value using two positional subscripts. | Tuple subscript positions must be known at compile time.
 let third = «nested[1][1]»
@@ -93,9 +93,9 @@ const a = «twice(3)»
 const b = «a.sub(2)»
 ? Subtract 2 from a, then double the result by chaining a parameterless dot call. | The chain calls sub first. The last pair of parentheses can be omitted here.
 const c = «a.sub(2).twice»
-? Double the whole expression a minus 2 using dot syntax without call parentheses. | Group the infix expression before attaching the dot.
+? Double the whole expression a minus 2 using dot syntax without call parentheses. | With `a = 6`, grouping the subtraction first gives `(6 - 2).twice`, which is `8`. This is the same order of calls as `a.sub(2).twice` above.
 const d = «(a - 2).twice»
-? Subtract twice the value of b from a using a dot on b. | A dot binds more tightly than infix subtraction.
+? Subtract twice the value of b from a using a dot on b. | The dot binds more tightly than subtraction. With `a = 6` and `b = 4`, this is `6 - twice(4)`, giving `-2`. Grouping the difference as `(a - b).twice` would give `4`.
 const e = «a - b.twice»
 static: doAssert c == d and e == -2
 ! 2 | a.sub() | The receiver supplies only the first of two required arguments.

@@ -2,11 +2,11 @@ Type-directed syntax
 @@ Borrowed operators | borrow · distinct base · borrowed equality · operator overload · distinct addition
 ? Declare Step as distinct from int. | This declaration creates a separate type. Its base representation alone does not supply every operator.
 type Step = «distinct int»
-? Borrow binary addition for two Step values. | A borrow pragma replaces the body. The return annotation keeps the sum in the distinct type.
+? Borrow binary addition for two Step values. | The signature says which operation to reuse. Nim uses the underlying integer addition for the two `Step` operands, then treats the result as a `Step`. The pragma supplies the implementation, so there is no `=` or body.
 proc `+`(a, b: Step): Step «{.borrow.}»
 ? Borrow equality, returning bool. | Quote the operator name. Its return type differs from the operand type.
 proc «`==`»(a, b: Step): bool {.borrow.}
-? Construct two Steps before adding 1 and 2. | Both operands need the type named in the borrowed signature.
+? Construct two Steps before adding 1 and 2. | The borrowed overload accepts `(Step, Step)`. `Step(1) + 2` supplies `(Step, int)` instead. Writing `Step(2)` on the right makes both arguments match without introducing a general integer conversion.
 let s = «Step(1) + Step(2)»
 ? Convert the result back into its base type. | A type conversion is explicit at this boundary.
 let n = «int(s)»
@@ -14,13 +14,13 @@ doAssert s == Step(3) and n == 3
 ! 4 | Step(1) + 2 | The integer on the right is not a Step. The borrowed overload takes two Steps.
 
 @@ Generic parameter groups | generic groups · same type · SomeInteger · separate constraints · static width
-? Require x and y to share one inferred type T. | Repeating the same parameter name ties the input types together.
+? Require x and y to share one inferred type T. | `x, y: T` has two value names but only one type parameter. The compiler must find one `T` that works for both inputs. It cannot choose `string` for `x` and `bool` for `y` in the same call.
 func pick[T](«x, y: T»): T = x
 ? Pass a string and a bool to separate generic parameters. | The two independent parameters can represent unrelated types.
 func both[A, B](a: A; b: B): (A, B) =
   (a, b)
 let p = «both("x", true)»
-? Constrain A and B to integers in one parameter group. | The comma groups the names before a shared constraint. Their concrete types may still differ.
+? Constrain A and B to integers in one parameter group. | `A` and `B` share a constraint, not an identity. In this call `A` becomes `int8` and `B` becomes `int16`. Both satisfy `SomeInteger`. Since the return type is `A`, the result is an `int8`.
 func left[«A, B: SomeInteger»](x: A; y: B): A = x
 let n = left(1'i8, 2'i16)
 ? Require A to be integer and B to be floating point. | A semicolon ends one constrained group before the next starts.
@@ -38,9 +38,9 @@ static: doAssert width(['a', 'b']) == 2
 func label(t: «typedesc[int]»): string = "i"
 ? Add the analogous overload for the string type. | These two declarations differ in the accepted type descriptor.
 func label(t: «typedesc[string]»): string = "s"
-? Select the integer overload by passing its type. | Bare int denotes the type. Writing int(0) would produce an integer value.
+? Select the integer overload by passing its type. | `label(int)` passes a description of a type and produces `"i"`. `label(int(0))` would pass an integer value. Neither overload accepts that value, even though its type is `int`.
 const a = «label(int)»
-? Supply the type of the expression s by calling typeof. | typeof produces a type that can be passed directly to a typedesc parameter.
+? Supply the type of the expression s by calling typeof. | First `typeof(s)` produces `string`. The outer call therefore behaves like `label(string)` and returns `"s"`. It never needs the characters stored in `s`.
 let s = "x"
 const b = label(«typeof(s)»)
 ? Test the type of b against string with the type operator. | The returned label has type string. Its contents are independent of the type test.
@@ -55,11 +55,11 @@ static: doAssert a == "i" and b == "s"
   yield 4
 ? Store an iterator instance named it without advancing it. | The name alone refers to the iterator. Calling the instance starts traversal.
 var it = «steps»
-? Advance it once and store the first yielded integer. | Zero is a genuine first element here. Do not treat it as a stop signal.
+? Advance it once and store the first yielded integer. | The first `it()` runs up to `yield 0` and pauses there. Zero is a valid element, so `a == 0` cannot tell you whether traversal has finished.
 let a = «it()»
 ? Invoke the same instance again to reach the second yield. | The call resumes after the preceding yield, preserving the current position.
 let b = «it()»
-? Check for completion after the extra call. | The call after the final yield reaches the end. Check finished before using that call's returned value.
+? Check for completion after the extra call. | The second call pauses at `yield 4`. Only the third call runs past it and reaches the end. That call can return a default integer, so check `finished(it)` after advancing and before treating the value as another item.
 discard it()
 let done = «finished(it)»
 doAssert a == 0 and b == 4 and done
@@ -74,11 +74,11 @@ var obj = T(«x: 3, s: "ab"»)
 ? Bind each field value as v without its name. | fields produces one binding per expansion. Each instantiated branch knows the field type.
 for v in «fields(obj)»:
   when v is int: inc v
-? Bind both name k and value v for each field. | fieldPairs also exposes the declared field name as text.
+? Bind both name k and value v for each field. | The first expansion gives `k = "x"` and an integer `v`; the second gives `k = "s"` and a string `v`. Appending just the names produces `"xs"` in declaration order.
 var names: string
 for k, v in «fieldPairs(obj)»:
   names.add k
-? Select only string fields when expanding the body. | The length operation only has to type-check for matching fields.
+? Select only string fields when expanding the body. | For field `x`, `when` removes the length expression before it can be checked against an integer. For field `s`, it keeps `n += v.len`, adding `2` for `"ab"`. An ordinary `if` would check both field types.
 var n = 0
 for v in fields(obj):
   «when v is string:» n += v.len
@@ -94,13 +94,13 @@ doAssert obj.x == 4 and names == "xs" and n == 2
 ? Ask whether the expression n + 1 is well typed. | compiles checks a candidate expression in its current context.
 var n = 2
 const ok = «compiles(n + 1)»
-? Negate the compile probe for adding an int and a string. | Negate the boolean result of the probe, rather than the expression under test.
+? Negate the compile probe for adding an int and a string. | Work outward: `n + "x"` fails the type check, so `compiles(...)` returns false. The outer `not` turns that into true. This is how the assertion below can require that a particular expression be rejected.
 const rejected = «not compiles(n + "x")»
 ? Test that n is visible by name. | declared checks whether the symbol is available. It can also find a declaration in an enclosing scope.
 const here = «declared(n)»
 ? Use one compile-time assertion to require all three checks. | A static block can contain a single statement after the colon.
 static: «doAssert ok and rejected and here»
-? Compile the increment branch only when inc accepts x. | The probe checks whether x is a suitable writable operand. It does not perform the increment.
+? Compile the increment branch only when inc accepts x. | For `tryInc(n)`, the probe succeeds and the body increments `n` exactly once. For `tryInc(2)`, the literal is not writable, so the body disappears. The probe itself never increments anything.
 template tryInc(x: untyped) =
   «when compiles(inc(x)):» inc x
 tryInc(n)

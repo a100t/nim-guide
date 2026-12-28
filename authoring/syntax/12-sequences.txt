@@ -10,7 +10,7 @@ let rows = «newSeqWith(2, @[1])»
 ? Join xs and a one-element sequence containing 5. | concat takes the sequences as separate arguments. It removes one level of grouping.
 let ys = «concat(xs, @[5])»
 = ys | @[2, 3, 4, 5]
-? Pair xs with the array of characters a and b. | zip stops when the shorter input ends.
+? Pair xs with the array of characters a and b. | `zip` pairs items at the same position. The integer `4` has no third character to pair with, so it disappears. The later `unzip` can recover the two surviving columns, but not the dropped item.
 let pairs = «zip(xs, ['a', 'b'])»
 = pairs | @[(2, 'a'), (3, 'b')]
 ? Separate pairs into two sequences called a and b. | unzip returns a tuple; the two names unpack it in order.
@@ -19,20 +19,20 @@ let (a, b) = «unzip(pairs)»
 
 @@ Transform and filter | mapIt · filterIt · keepItIf · applyIt · foldl
 > import std/sequtils
-? Double each item into a new sequence with mapIt. | The template supplies it. The original xs retains its values.
+? Double each item into a new sequence with mapIt. | Substitute each element for `it`: first `1 * 2`, then `2 * 2`, then `3 * 2`. Those three results form `ys`. The following filter still reads the original `xs` containing `1, 2, 3`.
 var xs = @[1, 2, 3]
 let ys = xs.«mapIt(it * 2)»
 = ys | @[2, 4, 6]
 ? Return the elements greater than 1 in a new sequence. | filterIt collects the elements for which the expression is true.
 let zs = xs.«filterIt(it > 1)»
 = zs | @[2, 3]
-? Keep only the values greater than 1 in xs itself. | keepItIf writes back to the variable and has no result to bind.
+? Keep only the values greater than 1 in xs itself. | The predicate is identical to the previous one. What changes is the destination: `filterIt` placed the survivors in `zs`; `keepItIf` replaces the contents of `xs`. That is why this line has no `let` and needs a mutable receiver.
 xs.«keepItIf(it > 1)»
 = xs | @[2, 3]
 ? Multiply each remaining element by ten in place. | applyIt assigns each expression result back to its slot. The result must fit the element type.
 xs.«applyIt(it * 10)»
 = xs | @[20, 30]
-? Add the current values of xs to a starting value of 5. | In foldl, a names the running value and b names the next element. The seed comes second.
+? Add the current values of xs to a starting value of 5. | `a` starts at the seed `5`; `b` takes each item in turn. The first step gives `5 + 20 = 25`, the second `25 + 30 = 55`. If `xs` were empty, the seed itself would be the answer.
 let total = xs.«foldl(a + b, 5)»
 = total | 55
 ! 3 | filterIt(it > 1) | filterIt returns a separate sequence. A bare call leaves that result unused.
@@ -43,7 +43,7 @@ let total = xs.«foldl(a + b, 5)»
 let xs = @[2, 1, 2, -1]
 let anyNeg = xs.«anyIt(it < 0)»
 = anyNeg | true
-? Test whether all items are positive. | allIt can stop at the first false predicate. An empty input satisfies allIt.
+? Test whether all items are positive. | `allIt` looks for a counterexample. Here `-1` disproves the claim. For an empty sequence it finds no counterexample, so it returns true. To require at least one item too, check `xs.len > 0` first.
 let positive = xs.«allIt(it > 0)»
 = positive | false
 ? Count the elements equal to two. | countIt returns an integer. Use double equals in its predicate.
@@ -52,7 +52,7 @@ let n = xs.«countIt(it == 2)»
 ? Keep only the first occurrence of each distinct value. | With its default argument deduplicate handles separated repetitions and preserves first appearance.
 let unique = xs.«deduplicate()»
 = unique | @[2, 1, -1]
-? Pass the positive-number predicate pos by name to filter. | filter takes a callable. filterIt takes an expression involving it.
+? Pass the positive-number predicate pos by name to filter. | `xs.filter(pos)` passes a function for the library to call. `xs.filterIt(it > 0)` supplies the test directly. Both keep `2, 1, 2`. Calling `pos` yourself would supply one boolean instead of a predicate.
 func pos(x: int): bool = x > 0
 let kept = xs.«filter(pos)»
 = kept | @[2, 1, 2]
@@ -67,10 +67,10 @@ let up = xs.«sorted()»
 ? Return a descending copy, naming the order argument. | Descending is an enum member. Named arguments use equals.
 let down = xs.sorted(«order = Descending»)
 = down | @[3, 2, 1]
-? Reverse the original order into a new sequence. | reversed reads from the opposite end. It does not compare elements.
+? Reverse the original order into a new sequence. | Start with the original `@[3, 1, 2]` and read backward to get `@[2, 1, 3]`. That differs from the descending sort above: reversing changes positions, while sorting compares values.
 let back = xs.«reversed()»
 = back | @[2, 1, 3]
-? Sort xs in ascending order in place. | sort is the mutating form and requires a variable.
+? Sort xs in ascending order in place. | `xs.sorted()` returned a copy called `up`. In contrast, `xs.sort()` puts that order into `xs` itself. It has no result to assign, so write the call as a statement.
 xs.«sort()»
 = xs | @[1, 2, 3]
 ? Reverse slots zero and one in place. | The two positions passed to reverse are inclusive.
@@ -84,7 +84,7 @@ xs.«reverse(0, 1)»
 let xs = [1, 3, 3, 7]
 let lo = xs.«lowerBound(3)»
 = lo | 1
-? Find the insertion position after the threes. | upperBound locates the first value strictly greater. Subtract the lower bound to count the run.
+? Find the insertion position after the threes. | The two threes occupy indices `1` and `2`. `lo` is the first of those; `hi` is `3`, the first position after them. The half-open interval `lo ..< hi` has length `hi - lo`, exactly `2`.
 let hi = xs.«upperBound(3)»
 = (hi, hi - lo) | (3, 2)
 ? Search the sorted array for 5. | binarySearch returns -1 on a miss. Do not use that value as an index.
@@ -93,7 +93,7 @@ let pos = xs.«binarySearch(5)»
 ? Compare 3 with itself using the ordinary three-way comparison. | A comparator returns zero for a tie, a negative result for less and a positive one for greater.
 let tie = «cmp(3, 3)»
 = tie | 0
-? Order the strings by length with it as the current value. | sortedByIt returns a copy ordered by the expression. Equal keys retain their input order.
+? Order the strings by length with it as the current value. | The keys are `2, 1, 2`, but the result contains the original strings. `"c"` moves to the front. The equal-length strings keep their input order, so `"bb"` stays before `"aa"` despite alphabetical order.
 let words = @["bb", "c", "aa"]
 let byLen = words.«sortedByIt(it.len)»
 = byLen | @["c", "bb", "aa"]
@@ -113,7 +113,7 @@ let odds = collect:
 let parity = collect(initHashSet):
   for x in 1..4: «{x mod 2}»
 = parity.len | 2
-? Emit an entry whose key is x and value is x squared. | A colon inside the braces turns the expression into a key-value entry.
+? Emit an entry whose key is x and value is x squared. | In a `collect` body, `x * x` emits a sequence element and `{x * x}` emits a set member. The colon in `{x: x * x}` gives a table entry. At `x = 3`, the key is `3` and the stored value is `9`.
 let sq = collect(initTable):
   for x in 1..3: «{x: x * x}»
 = sq[3] | 9

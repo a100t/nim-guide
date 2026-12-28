@@ -7,10 +7,10 @@ var t = {"a": 2, "b": 3}.«toTable»
 ? Add 4 to the existing value at key a. | Square brackets on a mutable table expose the stored value. A missing key would raise KeyError on this read.
 «t["a"] += 4»
 = t["a"] | 6
-? Test for key c with a named method. | hasKey reports presence independently of the stored value.
+? Test for key c with a named method. | `hasKey` asks whether the key exists. If you stored `t["c"] = 0`, it would report true even though `0` is also the default integer. Testing the stored value alone cannot make that distinction.
 let present = t.«hasKey("c")»
 = present | false
-? Read key c with an explicit fallback of 9. | The fallback is returned without inserting a new key. Check the length too.
+? Read key c with an explicit fallback of 9. | The two parts of the check answer different questions. `value == 9` tells you what the lookup returned. `t.len == 2` tells you it left the table alone. Another lookup for `"c"` would still miss.
 let value = t.«getOrDefault("c", 9)»
 = (value, t.len) | (9, 2)
 ? Remove key b without retrieving the value. | del takes the key. A missing key is harmless here.
@@ -26,14 +26,14 @@ var t = «initTable[string, int]()»
 ? Add key a with value 3 only if absent and report prior membership. | hasKeyOrPut returns true for a key that already existed. False here means insertion took place.
 let existed = t.«hasKeyOrPut("a", 3)»
 = (existed, t["a"]) | (false, 3)
-? Add 2 through the slot for a, using 0 as the initial value if absent. | mgetOrPut returns a writable slot. Its default does not replace an existing value.
+? Add 2 through the slot for a, using 0 as the initial value if absent. | The previous call already stored `3`. `mgetOrPut` therefore returns the existing slot and `+= 2` changes it to `5`. If the key were absent, Nim would insert `0` first and the same update would leave `2`.
 t.«mgetOrPut("a", 0)» += 2
 = t["a"] | 5
-? Bind a pointer p to the slot at a if it exists. | withValue introduces the name inside its body. Empty brackets dereference that pointer.
+? Bind a pointer p to the slot at a if it exists. | On a hit `p` points to the actual table entry. `p[] *= 2` changes the stored `5` to `10`. On a miss this block is skipped. Use the pointer inside the block and avoid inserting keys while it is live; growth can move the slots.
 t.«withValue("a", p)»:
   p[] *= 2
 = t["a"] | 10
-? Extract and remove key a into the variable n. | pop returns success separately from the value written through its second argument.
+? Extract and remove key a into the variable n. | `ok` receives a boolean, while `n` receives the integer from the entry. Here the pop succeeds, transfers `10` into `n` and removes the only key. On a miss, don't treat `n` as a retrieved value.
 var n: int
 let ok = t.«pop("a", n)»
 = (ok, n, t.len) | (true, 10, 0)
@@ -47,14 +47,14 @@ var t = {"b": 3, "a": 1}.«toOrderedTable»
 ? Collect the table's key iterator into a sequence. | toSeq materializes the keys in traversal order.
 let names = «toSeq(t.keys)»
 = names | @["b", "a"]
-? Collect the values after updating b. | Replacing the value at an existing key keeps its position in an ordered table.
+? Collect the values after updating b. | The keys arrived in the order `b`, then `a`. Reassigning `b` changes its value to `9` without moving it to the end. The values therefore come out as `@[9, 1]`. A plain hash table makes no insertion-order promise.
 t["b"] = 9
 let nums = «toSeq(t.values)»
 = nums | @[9, 1]
 ? Count occurrences of the characters in the array. | toCountTable starts unseen keys at zero. The same subscript reads both existing and absent counts.
 var c = ['x', 'y', 'x'].«toCountTable»
 = (c['x'], c['z']) | (2, 0)
-? Increase the count of y by 3. | The second argument of inc is a delta, not an absolute count.
+? Increase the count of y by 3. | The input already contributed one `y`. In `c.inc('y', 3)` the second argument is the amount to add, so the count becomes `1 + 3 = 4`. Assigning `3` to the slot would replace the old count.
 c.«inc('y', 3)»
 = c['y'] | 4
 
@@ -66,7 +66,7 @@ var s = ["a", "b", "a"].«toHashSet»
 ? Add c using the set insertion method. | incl is idempotent. Calling it again with c would leave the size unchanged.
 s.«incl("c")»
 = "c" in s | true
-? Insert d and test whether it had already been present. | containsOrIncl returns prior membership. The separate membership check sees the updated set.
+? Insert d and test whether it had already been present. | Read the two booleans as “was it there?” and “is it there now?” The first visit gives `(false, true)` because the call inserts `"d"`. A second visit would give `(true, true)`.
 let old = s.«containsOrIncl("d")»
 = (old, "d" in s) | (false, true)
 ? Exclude b using a method call. | excl removes a member if present. The other keys survive.
@@ -88,7 +88,7 @@ q.«addFirst(1)»
 ? Append 4 at the other end. | addLast extends the back. peekLast reads the new final element.
 q.«addLast(4)»
 = q.peekLast | 4
-? Remove the first value and save it as a. | popFirst both returns and removes the head. It requires a nonempty deque.
+? Remove the first value and save it as a. | The deque now holds `1, 2, 3, 4`. `peekFirst` read `1` without consuming it; `popFirst` returns that same `1` and leaves `2, 3, 4`. Both calls require a nonempty deque.
 let a = q.«popFirst()»
 = (a, q.len) | (1, 3)
 ? Remove the final value and save it as b. | popLast consumes the tail. The original two values are now at the ends again.
@@ -106,9 +106,9 @@ h.«push(1)»
 ? Retrieve and remove the smallest element. | pop takes no index. The next minimum moves to slot zero.
 let a = h.«pop()»
 = (a, h[0]) | (1, 2)
-? Push 0 and then pop the minimum in one operation. | pushpop returns the smaller of the incoming value and the old minimum. Here 0 leaves immediately.
+? Push 0 and then pop the minimum in one operation. | The old minimum is `2`. Think of `pushpop(0)` as letting the newcomer compete with the existing items. The new `0` is smallest, so it leaves immediately and `2` stays at the head.
 let b = h.«pushpop(0)»
 = (b, h[0]) | (0, 2)
-? Remove the old minimum and then insert 0 in one operation. | replace always returns the old minimum. Reversing the operation order changes both values.
+? Remove the old minimum and then insert 0 in one operation. | With `replace(0)` the old minimum must leave before the new item enters. The return value is `2` and the new head is `0`. Compare the previous `(0, 2)` with this `(2, 0)`.
 let c = h.«replace(0)»
 = (c, h[0]) | (2, 0)

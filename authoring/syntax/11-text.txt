@@ -4,10 +4,10 @@ Text & conversion
 ? Trim both ends using a dot call without parentheses. | strip returns a string. Whitespace between the letters survives.
 let a = " a  b ".«strip»
 = a | "a  b"
-? Split a on runs of whitespace. | In this value context splitWhitespace produces a sequence. Two adjacent spaces form one separator.
+? Split a on runs of whitespace. | After trimming, `a` still has two spaces between the letters. `splitWhitespace` treats the whole run as a single boundary, so it finds two words. A tab between them would work the same way.
 let words = a.«splitWhitespace()»
 = words | @["a", "b"]
-? Split a at each single space character. | split with a literal separator keeps the empty field between the two spaces.
+? Split a at each single space character. | `split(' ')` cuts once at each of the two spaces. The substring between those cuts has length zero, so the middle item is `""`. That is where the third field comes from.
 let parts = a.«split(' ')»
 = parts | @["a", "", "b"]
 ? Split at the first equals sign only. Name the limit. | maxsplit counts cuts. One cut can produce two fields.
@@ -24,7 +24,7 @@ let text = words.«join("/")»
 var s = "a.b.c"
 let first = s.«find('.')»
 = first | 1
-? Find the last dot. | rfind searches from the right. Its result is still measured from the left.
+? Find the last dot. | Number the bytes of `"a.b.c"` from zero. The dots sit at `1` and `3`. `rfind` encounters the second one first, but the answer is still its index from the left. Both searches return `-1` on a miss.
 let last = s.«rfind('.')»
 = last | 3
 ? Test for the prefix a followed by a dot. | startsWith accepts a string and returns bool.
@@ -33,14 +33,14 @@ let ok = s.«startsWith("a.")»
 ? Replace every dot by a slash using char arguments. | replace produces a new string. The receiver keeps its old value.
 let t = s.«replace('.', '/')»
 = (s, t) | ("a.b.c", "a/b/c")
-? Remove the literal suffix .c from s in place. | removeSuffix takes a writable string and returns no new string.
+? Remove the literal suffix .c from s in place. | The previous `replace` call put `"a/b/c"` in `t` and left `s` alone. This call edits `s` itself, so `s` becomes `"a.b"`. There is no new value to assign to another variable.
 s.«removeSuffix(".c")»
 = s | "a.b"
 ! 5 | replace(".c", "") | replace returns a string; a bare statement would ignore its result.
 
 @@ Parse and convert | parseInt · parseFloat · parseBool · parseHexInt · toHex
 > import std/strutils
-? Parse the signed decimal string as an int. | The one-argument parseInt expects a complete integer and raises ValueError on invalid text.
+? Parse the signed decimal string as an int. | `strutils.parseInt` returns `-12` directly. With `"12px"` it raises `ValueError` because the last two characters are not part of an integer. To accept a numeric prefix, use the `parseutils` overload instead.
 let n = «parseInt("-12")»
 = n | -12
 ? Parse a decimal fraction with a dot call. | parseFloat returns a float. The quote marks belong to the input.
@@ -52,14 +52,14 @@ let b = «parseBool("yes")»
 ? Parse the hexadecimal digits 2A. | The name parseHexInt fixes the base. A leading 0x is optional.
 let h = «parseHexInt("2A")»
 = h | 42
-? Render h as four uppercase hex digits. | The second argument gives the number of digits. With too few digits, high digits are lost.
+? Render h as four uppercase hex digits. | `h` is the integer `42`, written `2A` in base sixteen. Width four adds two leading zeros. Width one would keep only `A`, so this width can discard digits as well as add padding.
 let padded = h.«toHex(4)»
 = padded | "002A"
 ! 1 | int("-12") | A numeric conversion cannot parse a string. Use the text parser.
 
 @@ Prefixes and patterns | parseutils.parseInt · start · scanf · $i · $.
 > import std/[parseutils, strscans]
-? Parse an integer prefix into n, returning the length. | parseutils.parseInt takes a writable destination. The return value counts consumed bytes.
+? Parse an integer prefix into n, returning the length. | This overload has two outputs. `n` receives the number `12`; `used` receives `2` because the parser consumed two digits. Start the next parse at byte `2`, the letter p. Swapping those roles would put the cursor past the input.
 var n: int
 let used = «parseInt("12px", n)»
 = (used, n) | (2, 12)
@@ -73,21 +73,21 @@ let noneRead = «parseInt("x4", n)»
 var x, y: int
 let ok = scanf("2:3", «"$i:$i$."», x, y)
 = (ok, x, y) | (true, 2, 3)
-? Match one integer and demand the end, even when extra text follows. | An end marker can fail after an earlier capture. Use the boolean before reading outputs.
+? Match one integer and demand the end, even when extra text follows. | `$i` can consume the `7` in `"7x"`, but `$.` still sees the `x` and fails. The whole match is false even if the integer slot has already been written. Test the boolean before using any captures.
 let whole = scanf("7x", «"$i$."», n)
 = whole | false
 ! 1 | parseInt("12px", 0) | A literal cannot receive a parsed value through var int.
 
 @@ Interpolation | fmt · strformat · padding · precision · escaped braces
 > import std/strformat
-? Interpolate n between square brackets using fmt. | The prefix touches the opening quote. Inside braces write a Nim expression.
+? Interpolate n between square brackets using fmt. | In `fmt"[{n}]"`, the square brackets are plain output text. The braces tell `fmt` to evaluate `n` and insert its spelling. With `n = 7`, the three output characters are `[7]`.
 let n = 7
 let a = «fmt"[{n}]"»
 = a | "[7]"
 ? Write n plus 1 inside an interpolating string with the prefix ampersand. | A prefix ampersand from strformat interpolates. Between two strings an ampersand concatenates.
 let b = «&"n={n + 1}"»
 = b | "n=8"
-? Left-pad n with zeros to width three. | The colon separates the expression from its format specification.
+? Left-pad n with zeros to width three. | Split `{n:03}` at the colon. The `n` supplies the value, `0` selects the padding character and `3` is the minimum width. `7` needs two zeros; `1234` would keep all four digits.
 let c = fmt"{n«:03»}"
 = c | "007"
 ? Format x in fixed-point notation with two fractional digits. | A dot introduces precision and f requests fixed-point output.
@@ -104,10 +104,10 @@ let e = fmt"«{{x}}»"
 let s = "aλb"
 let n = s.«runeLen»
 = (s.len, n) | (4, 3)
-? Select the code point at position one and encode it as a string. | runeAtPos takes a code-point index. toUTF8 converts a Rune back to text.
+? Select the code point at position one and encode it as a string. | `s[1]` would give only the first byte of `λ`. `runeAtPos(1)` decodes the whole code point into a `Rune`; `toUTF8` turns that rune back into a two-byte string.
 let second = s.«runeAtPos(1).toUTF8»
 = second | "λ"
-? Take two code points starting at position one. | The second number is a count, not a final position.
+? Take two code points starting at position one. | Skip the first code point, `a`, then take two: `λ` and `b`. That consumes three bytes. A byte slice with the same numbers would end in a different place.
 let tail = s.«runeSubStr(1, 2)»
 = tail | "λb"
 ? Ask for the first invalid UTF-8 byte index. | validateUtf8 returns -1 on success. A nonnegative result identifies a bad position.

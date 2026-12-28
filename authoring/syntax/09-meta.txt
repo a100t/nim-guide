@@ -2,12 +2,12 @@ Templates & macros
 @@ Template parameters | template · typed · untyped · template result · template call
 ? Define a template twice taking an int and returning an int. | A template expands syntax at the call site. Its signature can use ordinary types.
 «template twice(x: int): int =» x + x
-? Invoke twice on the expression 1 + 2. | Each occurrence of x in the body receives the supplied expression.
+? Invoke twice on the expression 1 + 2. | Expand this call on paper: `(1 + 2) + (1 + 2)` gives `6`. Now imagine `twice(tick())`. The same substitution would call `tick()` twice. A parameter type checks the expression but does not cache its value.
 let a = «twice(1 + 2)»
 ? Accept an already type-checked expression of any type. | typed requests a semantically checked argument without naming a concrete type.
 template same(x: «typed»): untyped = x
 let s = same("x")
-? Leave a parameter unchecked until expansion. | An untyped argument can contain an unresolved identifier if the expansion discards it.
+? Leave a parameter unchecked until expansion. | The compiler parses `noSuchName` as a name, but `ignore` expands to just `discard`. There is no use of that name left to resolve. Changing the parameter to `typed` would require resolving it before expansion.
 template ignore(x: «untyped») = discard
 ignore(noSuchName)
 ? Let the expanded body determine the result type. | An untyped result returns syntax to the enclosing context.
@@ -22,13 +22,13 @@ template run(«body: untyped») =
 ? Pass an indented statement to run. | The colon belongs to the call. There is no do parameter list here.
 «run:»
   echo 1
-? Put a bool parameter before the trailing body using a semicolon. | The call supplies the bool inside parentheses and the body after a colon.
+? Put a bool parameter before the trailing body using a semicolon. | There are two arguments. In `check(true):`, the parentheses supply `ok`. The indented statements after the colon supply `body`. The template puts those statements inside an `if`, so a false condition skips them.
 template check(«ok: bool; body: untyped») =
   if ok: body
 ? Invoke check with true and an indented body. | The closing parenthesis precedes the colon.
 «check(true):»
   echo 2
-? Introduce a local t to evaluate x once inside a block expression. | The local holds a value, so using t twice does not repeat the argument expression.
+? Introduce a local t to evaluate x once inside a block expression. | Substitute `tick()` for `x`. The expansion contains `let t = tick()` followed by `t + t`. There is only one call, and both reads use its result. Writing `x + x` directly would duplicate the call.
 template duplicate(x: int): int =
   block:
     «let t = x»
@@ -42,7 +42,7 @@ template once(x: int): int =
     let t «{.gensym.}» = x
     t
 let a = once(1)
-? Make the name v visible at the template call site. | An injected name deliberately enters the scope around the expansion.
+? Make the name v visible at the template call site. | `makeV()` expands to a declaration the caller can refer to. That is why the next line can read `v` and bind `b` to `4`. The generated `t` in the previous form does the opposite: it stays private to the expansion.
 template makeV() =
   let v «{.inject.}» = 4
 makeV()
@@ -53,7 +53,7 @@ template fixed(): int =
   «bind helper»
   helper()
 let c = fixed()
-? Allow lookup of pick to include overloads at instantiation. | mixin names the routine to resolve in the open overload set.
+? Allow lookup of pick to include overloads at instantiation. | The compiler hasn't seen the integer overload of `pick` when it reaches the body of `apply`. `mixin pick` lets it include overloads visible later where `apply(2)` is specialized. `bind` fixes a name at the definition instead.
 proc apply[T](x: T): int =
   «mixin pick»
   pick(x)
@@ -68,9 +68,9 @@ let d = apply(2)
   doAssert 2 + 2 == 4
 ? Test whether the symbol int is declared. | declared takes an identifier rather than a quoted name.
 const a = «declared(int)»
-? Test for the compiler symbol release. | defined checks conditional compilation symbols, including those supplied with -d.
+? Test for the compiler symbol release. | `defined(release)` asks whether a build symbol was set, for example with `-d:release`. Compare `declared(release)`, which asks whether the name is visible in the Nim program. A compiler switch and a variable are different things.
 const b = «defined(release)»
-? Ask whether an expression type-checks. | A failed compiles probe yields false without rejecting the surrounding module.
+? Ask whether an expression type-checks. | `1 + "x"` has no matching addition here. Inside `compiles`, that failure produces the boolean `false` instead of stopping compilation. That is why the assertion below checks `not c`.
 const c = «compiles(1 + "x")»
 ? Assert at compile time that c is false using prefix syntax. | A single-line body can follow a colon on the same line.
 static: «doAssert not c»
@@ -83,10 +83,10 @@ import «std/macros»
 macro pass(x: untyped): untyped =
   «result = x»
 let a = pass(4)
-? Build a new literal node for the integer 7. | newLit lifts a compile-time value into a literal syntax node.
+? Build a new literal node for the integer 7. | A macro returns syntax. `newLit(7)` makes the syntax for writing the literal `7`. After expansion, `let b = seven()` has the same effect as `let b = 7`.
 macro seven(): untyped = «newLit(7)»
 let b = seven()
-? Resolve the identifier len in the macro definition scope. | bindSym takes the symbol spelling as a string and returns a node.
+? Resolve the identifier len in the macro definition scope. | `bindSym("len")` finds the symbol. `newCall(op, x)` then builds a call with the supplied argument. For `sizeOfArg("xy")` the replacement behaves like `len("xy")`, giving `2`.
 macro sizeOfArg(x: typed): untyped =
   let op: NimNode = «bindSym("len")»
   result = newCall(op, x)
@@ -103,7 +103,7 @@ macro three(): untyped =
   result = «quote do:»
     1 + 2
 let a = three()
-? Splice the macro parameter x into the quotation. | Backticks inside quote do insert a node from the macro's context.
+? Splice the macro parameter x into the quotation. | Inside `quote do`, the backticks mark where to insert the argument's syntax. Calling `plusOne(2)` puts the literal `2` in that spot, giving `2 + 1`. The generated expression computes `3`.
 macro plusOne(x: untyped): untyped =
   result = quote do:
     «`x`» + 1
@@ -113,7 +113,7 @@ macro opName(x: untyped): untyped =
   x.expectKind(«nnkInfix»)
   result = newLit(x[0].strVal)
 const c = opName(1 + 2)
-? Return the left operand of an infix node. | Child zero is the operator. Children one and two are the operands.
+? Return the left operand of an infix node. | For `4 * 5`, the three children in order are `*`, `4`, `5`. The macro returns only `x[1]`, so `d` is `4`. The multiplication never runs because the replacement no longer contains it.
 macro lhs(x: untyped): untyped =
   x.expectKind(nnkInfix)
   result = «x[1]»

@@ -9,7 +9,7 @@ var h: Handle
 «new h»
 ? Assign a complete Cell with n equal to 3 through h. | Empty brackets select the referenced object instead of replacing the reference itself.
 «h[] = Cell(n: 3)»
-? Bind snapshot to the underlying object by value. | The copy has its own integer. The explicit dereference is significant here.
+? Bind snapshot to the underlying object by value. | `h` has type `Handle`; `h[]` has type `Cell`. The brackets decide what gets copied. `snapshot` receives its own integer `3`, so a later change through `h` cannot alter that copy.
 let snapshot = «h[]»
 ? Bind alias to the reference itself. | Field selection implicitly dereferences alias. Its field change is visible through h.
 let alias = «h»
@@ -21,11 +21,11 @@ doAssert snapshot.n == 3 and h.n == 4
 ? Declare an object Duo with integer fields a and b sharing the type. | This object will supply one-value and two-value traversals.
 type Duo = object
   «a, b: int»
-? Name the iterator selected by an ordinary single-variable loop. | The element type follows the result colon.
+? Name the iterator selected by an ordinary single-variable loop. | With one loop variable, Nim looks for `items(d)`. For a `Duo` holding `4` and `7`, the two yields deliver `4` and then `7`. You control the traversal order by ordering the yields.
 iterator «items»(d: Duo): int =
   yield d.a
   yield d.b
-? Name the iterator selected by two separate loop variables. | Each yield supplies an index-value tuple.
+? Name the iterator selected by two separate loop variables. | With two names, Nim asks for `pairs(d)` instead. This implementation supplies `(0, 4)` and `(1, 7)`, so the sum below is `0 * 4 + 1 * 7 = 7`. The iterator supplies those indices explicitly.
 iterator «pairs»(d: Duo): (int, int) =
   yield (0, d.a)
   yield (1, d.b)
@@ -42,7 +42,7 @@ doAssert xs == @[4, 7] and total == 7
 @@ Writable iterators | var yield · var iterator result · mutable elements · mutable receiver · iterator parameter
 ? Declare V as a two-element integer array alias. | The length is fixed, so no element can move during traversal.
 type V = «array[2, int]»
-? Give slots a writable V parameter and writable integer yield type. | The two var annotations describe separate things: the receiver and the yielded location.
+? Give slots a writable V parameter and writable integer yield type. | The first `var` lets the iterator reach the caller's array. The second lets each `yield v[i]` expose a writable slot to the loop body. Without that second `var`, `inc x` could not change the stored integer.
 iterator slots(«v: var V): var int» =
   for i in 0..1:
     yield v[i]
@@ -58,7 +58,7 @@ doAssert a == «[4, 6]»
 @@ Tuple and object patterns | field assignment · named tuple result · tuple indexing · field mutation · result tuple
 ? Declare named tuple type Pair with fields a and b of type int. | Field labels are part of the named tuple declaration.
 type Pair = «tuple[a, b: int]»
-? Return a positional pair with x first and x plus one second. | The declared result type supplies the destination field names.
+? Return a positional pair with x first and x plus one second. | The return type `Pair` names the first position `a` and the second `b`. The expression only supplies values. After `make(1)`, `p.a` and `p[0]` both refer to `1`; `p.b` and `p[1]` refer to `2`.
 func make(x: int): Pair = «(x, x + 1)»
 ? Set field b of p to 7 through its name. | The dot denotes the named field of this tuple variable.
 var p = make(1)
@@ -76,7 +76,7 @@ template spelling(«x: untyped): string» =
   astToStr(x)
 ? Ask for the spelling of the identifier alpha without declaring it. | The argument is consumed as syntax. It does not need a runtime binding here.
 const a = «spelling(alpha)»
-? Capture the spelling of the sum 2 plus 3 with the built-in operator call. | The returned string describes the expression rather than its numeric result.
+? Capture the spelling of the sum 2 plus 3 with the built-in operator call. | `astToStr(2 + 3)` turns the expression tree into text, giving `"2 + 3"`. `$(2 + 3)` evaluates the addition first and formats `5` as `"5"`. The point at which you convert to text determines which result you get.
 const b = «astToStr(2 + 3)»
 ? Accept a static string named s as the parameter of width. | The argument is known during compilation and can supply an array length.
 func width(«s: static[string]»): int = s.len
@@ -89,7 +89,7 @@ doAssert letters.len == 5
 @@ Symbols and generated names | genSym · nskLet · quotation splice · quote block · macro hygiene
 ? Import Nim's standard macro vocabulary. | The following declaration uses both a generated symbol and a quotation.
 «import std/macros»
-? Create a unique symbol for a let binding using nskLet and base name t. | genSym returns a symbol node. The supplied string is a base name rather than a caller-visible binding.
+? Create a unique symbol for a let binding using nskLet and base name t. | `genSym` gives this expansion a fresh identity. Each splice of `sym` in the quote refers to that same local. The caller can also have a variable spelled `t` without either name accidentally capturing the other.
 macro twice(x: untyped): untyped =
   let sym = «genSym(nskLet, "t")»
   result = quote do:
@@ -102,7 +102,7 @@ macro twice(x: untyped): untyped =
 «proc tick(): int =»
   inc t
   t
-? Pass one call of tick to the macro. | The generated let evaluates the expression once. The two reads of its symbol both see 6.
+? Pass one call of tick to the macro. | Start with `t = 5`. The generated binding calls `tick()` once, advancing `t` to `6`, and then adds `6 + 6`. If the macro inserted the call twice, it would add `6 + 7` and leave `t` at `7`. The assertion checks both effects.
 let n = «twice(tick())»
 doAssert t == 6 and n == 12
 ! 2 | genSym(nskProc, "t") | The symbol is used to declare a let, so its symbol kind must match that declaration.

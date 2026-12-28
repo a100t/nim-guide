@@ -1,9 +1,9 @@
 Values & expression boundaries
 @@ Sequence storage | newSeqOfCap · newSeq · len · setLen · add array
-? Reserve eight integer slots without creating elements. | newSeqOfCap sets a capacity floor. The result starts with length zero.
+? Reserve eight integer slots without creating elements. | Capacity answers “how many elements can the buffer hold before it needs to grow?” Length answers “how many elements exist?” Here `xs.len` is still `0`, so `xs.add 1` is valid but `xs[0] = 1` would be out of bounds.
 var xs = «newSeqOfCap[int](8)»
 doAssert xs.len == 0
-? Give xs two actual slots with a dot call. | Newly exposed integers start at zero. Index one is now valid.
+? Give xs two actual slots with a dot call. | `setLen(2)` makes two positions accessible: `0` and `1`. Both start at zero. Calling `newSeq[int](2)` directly would have produced the same two initial values without the earlier reservation.
 xs.«setLen(2)»
 doAssert xs == @[0, 0]
 ? Append 4 and 5 together using an array literal. | add accepts a group of elements, so the array does not become a nested slot.
@@ -20,13 +20,13 @@ doAssert xs.len == 0
 ? Find the position of 2 in xs using a dot call. | The first matching position is one. Check for a negative result when the value may be absent.
 var xs = @[1, 2, 3, 4]
 let i = xs.«find(2)»
-? Remove position i while preserving the order of the tail. | delete shifts the following elements to the left.
+? Remove position i while preserving the order of the tail. | The search found `2` at index `1`. To fill that hole, `delete` moves `3` left and then `4` left. This preserves their order, but the number of moves grows with the length of the tail.
 xs.«delete(i)»
 doAssert xs == @[1, 3, 4]
 ? Insert the integer 2 at index i. | The value precedes the position in the argument list.
 xs.«insert(2, i)»
 doAssert xs == @[1, 2, 3, 4]
-? Remove position i by moving the last element into it. | del is the shorter spelling for unordered removal.
+? Remove position i by moving the last element into it. | The insertion restored `@[1, 2, 3, 4]`. This time `del` moves the last value `4` directly into slot `1` and shortens the sequence. It avoids shifting `3`, which is why `3` is now last.
 xs.«del(i)»
 doAssert xs == @[1, 4, 3]
 ? Remove the final integer and save it as last. | Compare this final value with the result after an order-preserving removal.
@@ -45,7 +45,7 @@ doAssert t.len == 0
 ? Append all of s to t with command syntax. | add accepts both strings and individual characters.
 «t.add s»
 t.add 'c'
-? Replace only the middle byte with the string XY using an inclusive range. | A slice takes a string on assignment and may change length.
+? Replace only the middle byte with the string XY using an inclusive range. | Compare `t[1]` and `t[1..1]`. Both select the middle of `"abc"`, but the first accepts one `char` while the slice accepts a string. Replacing one byte with two grows the result to `"aXYc"`.
 «t[1..1] = "XY"»
 doAssert t == "aXYc" and s == "ab"
 ! 2 | s[0] = "a" | This subscript expects a char. Double quotes produce a string.
@@ -56,7 +56,7 @@ var a = @[2, 5]
 «var b = a»
 b[0] = 7
 doAssert a[0] == 2
-? Move b into a new mutable c with an explicit call. | The built-in sequence is left empty. The new binding holds its former elements.
+? Move b into a new mutable c with an explicit call. | The earlier assignment `var b = a` preserved `a` for future reads. Here `move(b)` explicitly gives up the old contents of `b`. Afterward `c` holds `@[7, 5]`, `b` is empty and `a` still holds `@[2, 5]`.
 var c = «move(b)»
 doAssert b.len == 0 and c[0] == 7
 ? Exchange the values of a and c. | Both arguments are variables. No temporary name is required in source.
@@ -77,9 +77,9 @@ const x = «(if ok: 3 else: 4)» * 2
 ? Pass a conditional as the only argument, choosing 2 or 5. | The argument expression ends at the call's closing parenthesis.
 func twice(n: int): int = n * 2
 const y = twice(«if ok: 2 else: 5»)
-? Group two statements as a single expression with a semicolon. | The last statement produces the value. The binding is local to this group.
+? Group two statements as a single expression with a semicolon. | The semicolon sequences two steps: first bind `t` to `y`, then compute `t + 1`. Because `y` is `4`, the whole expression produces the single integer `5`. A comma between two values would build a tuple instead.
 let z = «(let t = y; t + 1)»
-? Pass a block expression to twice. | After the colon, indent the block body inside the call.
+? Pass a block expression to twice. | The closing parenthesis after `a + 1` belongs to `twice(`. First the indented block produces `4`, then the enclosing call computes `twice(4)`, giving `8`.
 let w = twice(«block:»
   let a = 3
   a + 1)
@@ -96,7 +96,7 @@ type E = «object of CatchableError»
 ? Declare the only exception type permitted to escape fail. | The effect list uses brackets inside the raises pragma.
 proc fail() «{.raises: [E].}» =
   raise newException(E, "x")
-? Rethrow the active exception without restating its value. | A bare raise inside the handler propagates the original exception.
+? Rethrow the active exception without restating its value. | `again` catches the exception from `fail`. A bare `raise` sends the same exception onward, including its message `"x"`. Replacing it with `discard` would handle the exception here and the outer handler would never run.
 proc again() =
   try: fail()
   except E: «raise»
@@ -105,7 +105,7 @@ var trace = ""
 try: again()
 «except E as e:» trace.add e.msg
 finally: trace.add 'f'
-? Arrange for a to be appended after b by deferring the first statement. | Registered defers leave a scope in reverse order of registration.
+? Arrange for a to be appended after b by deferring the first statement. | The handler and `finally` have already produced `"xf"`. Entering the block schedules `a` first and `b` second. At the end of the block they run in reverse order: `"xf"` becomes `"xfb"`, then `"xfba"`.
 block:
   «defer:» trace.add 'a'
   defer: trace.add 'b'

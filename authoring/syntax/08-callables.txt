@@ -1,8 +1,8 @@
 Callables & operators
 @@ Procedure values | proc type · anonymous proc · procedure value · closure · nimcall
-? Define F as a procedure type taking and returning an int. | A procedure type omits the name between proc and the parameters.
+? Define F as a procedure type taking and returning an int. | `F` describes what a callable accepts and returns. There is no body yet. Compare `proc f(x: int): int = x + 1`: adding a name and a body defines a specific procedure with that shape.
 type F = «proc(x: int): int»
-? Bind an anonymous increment procedure to f. | An anonymous procedure keeps the equals sign and body after the signature.
+? Bind an anonymous increment procedure to f. | There are two equals signs. The first binds the procedure value to `f`. The second starts the procedure's body. No addition happens until you call `f`.
 let f: F = «proc(x: int): int = x + 1»
 ? Invoke f with 3. | A procedure value has the same call syntax as a named procedure.
 let n = «f(3)»
@@ -12,12 +12,12 @@ type C = proc(): int «{.closure.}»
 type P = proc(): int «{.nimcall.}»
 
 @@ Returning closures | capture · nested proc · closure result · proc parameter · callback
-? Make make return a zero-argument procedure yielding int. | Two result colons are involved: the outer procedure returns the inner procedure type.
+? Make make return a zero-argument procedure yielding int. | Read the signature from the right. `proc(): int` is the type of a callable that takes no arguments and returns an integer. That entire type is the result of `make`, which itself takes `x`.
 proc make(x: int): «proc(): int» =
   result = proc(): int = x
 ? Bind the returned closure without calling it yet. | One pair of parentheses invokes just the outer procedure.
 let f = «make(7)»
-? Invoke both levels in one expression. | The second pair of parentheses calls the returned value.
+? Invoke both levels in one expression. | First `make(7)` returns a closure that remembers `x = 7`. Then `()` calls that closure and produces the integer `7`. Stopping after the first pair of parentheses leaves you with a callable instead.
 let n = «make(7)()»
 ? Specify the parameter g as a zero-argument callback returning int. | The callback type ends before the enclosing parameter list closes.
 proc apply(g: «proc(): int»): int = g()
@@ -30,12 +30,12 @@ let a = apply(«f»)
 proc run(action: «proc(x: int)») = action(1)
 ? Supply an anonymous action with ordinary parentheses. | Parenthesized call syntax encloses the entire anonymous procedure.
 run(«proc(x: int) = echo x»)
-? Supply the same parameter as a trailing do block. | The do header ends with a colon, followed by the indented body.
+? Supply the same parameter as a trailing do block. | The block after `do` is the last argument to `run`. It means the same thing as the anonymous procedure above. The body of `run` calls `action(1)`, so the block receives `x = 1` and prints `1`.
 run() «do (x: int):»
   echo x
 ? Accept a callback mapping int to int. | The first result annotation belongs to f and the second to use.
 proc use(f: «proc(x: int): int»): int = f(2)
-? Give the do block an explicit int result. | A do block uses an arrow before its return type, unlike an anonymous proc.
+? Give the do block an explicit int result. | In a `do` header the arrow introduces the result type and the final colon opens the body. `use` passes `2` to the block, the block evaluates `2 + 1`, and `n` receives `3`.
 let n = use() do (x: int) «-> int:»
   x + 1
 ! 5 | : int = | The do header uses an arrow and a final colon.
@@ -43,23 +43,23 @@ let n = use() do (x: int) «-> int:»
 @@ Arrow syntax | std/sugar · => · -> · lambda · proc type sugar
 ? Import the standard sugar module. | The arrow templates come from this import.
 import «std/sugar»
-? Define F as an int-to-int procedure type using the thin arrow. | The arrow points from the parameter type to the result type.
+? Define F as an int-to-int procedure type using the thin arrow. | `int -> int` describes a type: one integer comes in and one goes out. It doesn't specify what happens in between. The fat arrow `=>` below supplies the calculation.
 type F = int «->» int
 ? Define a typed lambda incrementing x. | The fat arrow introduces the body of a procedure value.
 let incOne: F = (x: int) «=>» x + 1
 ? Give the lambda two typed inputs of type int. | Enclose multiple parameters in a single pair of parentheses.
 let sum = «(x: int, y: int)» => x + y
-? Express a typed lambda that doubles x, naming the result type too. | The thin arrow annotates the type. The fat arrow starts the expression.
+? Express a typed lambda that doubles x, naming the result type too. | Split at `=>`. Everything before it is the signature, including `-> int`. The right side is the body. Written without arrows, the same callable is `proc(x: int): int = x * 2`.
 let twice = (x: int) «-> int =>» x * 2
 
 @@ Operators as names | operator declaration · unary operator · binary operator · $ override · backtick call
 ? Define a distinct integer type N. | Operator signatures can then distinguish the new type from int.
 type N = «distinct int»
-? Name the binary plus operator in a declaration. | A binary operator takes two operands. The quoted operator is the routine name.
+? Name the binary plus operator in a declaration. | For `N(2) + N(3)`, the parameters receive two values of type `N`. Inside the body, `int(x) + int(y)` selects ordinary integer addition. `N(...)` converts the sum back. Writing `x + y` directly would call this overload again.
 func «`+`»(x, y: N): N = N(int(x) + int(y))
 ? Define unary minus with a single parameter x of type N. | The operand count distinguishes a unary operator from a binary one.
 func «`-`(x: N)»: N = N(-int(x))
-? Define the operator that converts N to a string. | A dollar operator returns string. The inner dollar call here handles an int.
+? Define the operator that converts N to a string. | Calling `$N(4)` selects this overload. Inside it, `int(x)` produces an ordinary integer, so the next `$` selects the built-in integer formatter and returns `"4"`.
 func «`$`»(x: N): string = $int(x)
 ? Invoke binary plus in prefix call form on two N values. | Quoting the name allows ordinary comma-separated arguments.
 let a = «`+`(N(2), N(3))»
@@ -70,13 +70,13 @@ let a = «`+`(N(2), N(3))»
 type V = object
   a: array[2, int]
 func «`[]`»(v: V; i: int): int = v.a[i]
-? Define the corresponding indexed assignment operator. | The value being assigned is the last parameter. The receiver must be writable here.
+? Define the corresponding indexed assignment operator. | Read `v[1] = 3` as a call with three arguments: the receiver `v`, the index `1`, then the new value `3`. The extra equals sign in the operator name distinguishes this write from the two-argument read.
 proc «`[]=`»(v: var V; i, x: int) = v.a[i] = x
 ? Set slot 1 of v to 3 using brackets. | This assignment calls the three-argument indexed setter.
 var v: V
 «v[1] = 3»
 ? Name the property setter for first. | The trailing equals sign is part of the quoted name.
 proc «`first=`»(v: var V; x: int) = v[0] = x
-? Use property syntax to set first to 4. | The dot assignment calls the setter when there is no matching field.
+? Use property syntax to set first to 4. | `V` has a field named `a` but no field named `first`. The setter translates this line to `v[0] = 4`, which in turn writes `v.a[0]`. Together with the previous assignment the array now holds `[4, 3]`.
 «v.first = 4»
 ! 4 | first | A procedure named first alone does not supply a first= setter.

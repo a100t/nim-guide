@@ -2,11 +2,11 @@ Routine syntax
 @@ Parameter lists | proc · func · default parameter · parameter groups · void
 ? Declare a zero-argument procedure p with an empty body. | A procedure without a result type has no value to return. The body follows equals.
 «proc p() = discard»
-? Declare two int parameters x and y sharing a type. | One colon after both names specifies their type.
+? Declare two int parameters x and y sharing a type. | The colon inside the parentheses gives both `x` and `y` the type `int`. The colon after `)` gives the result its type. In `add(2, 3)`, the final expression `x + y` supplies `5`.
 func add(«x, y: int»): int = x + y
-? Separate the string parameter from an integer group with a semicolon. | A semicolon makes the boundary between parameter groups explicit.
+? Separate the string parameter from an integer group with a semicolon. | Read `s: string` as one group and `a, b: int` as another. The semicolon makes that boundary visible in the declaration. At the call site you still write `f("x", 1, 2)` with commas.
 proc f(s: string«;» a, b: int) = discard
-? Give n an explicit int type and a default of 1. | The default follows the parameter type, inside the parentheses.
+? Give n an explicit int type and a default of 1. | The first `=` supplies the default for `n`. The second starts the function body. Calling `g()` uses `1`; calling `g(5)` supplies `5` instead.
 func g(«n: int = 1»): int = n
 ? Infer the type of n from a default of 2. | An explicit type may be omitted when the default supplies it.
 func h(«n = 2»): int = n
@@ -15,14 +15,14 @@ func h(«n = 2»): int = n
 @@ Return forms | result · implicit return · early return · try expression · discard
 ? Supply the return type int after the parameter list. | A final expression of that type becomes the result.
 func a(x: int)«: int» = x + 1
-? Assign the implicit result variable. | Nim provides result inside a routine with a return type.
+? Assign the implicit result variable. | Inside `b`, `result` is a writable `int` supplied by Nim. `result = x + 1` sets the value the caller will receive. Execution can continue after that assignment; `return x + 1` would leave immediately.
 func b(x: int): int =
   «result» = x + 1
 ? Immediately return x on the negative branch. | An explicit return can precede other statements at the same indentation.
 func c(x: int): int =
   if x < 0: «return x»
   x + 1
-? Return the current result without writing another expression. | Bare return exits with the existing result, including its default value.
+? Return the current result without writing another expression. | Compare `c(-2)` above with `d(-2)`. The first explicitly returns `-2`. In `d`, the bare `return` happens before the assignment, so the caller gets the initial integer result, `0`.
 func d(x: int): int =
   if x < 0: «return»
   result = x
@@ -32,26 +32,26 @@ proc e(): int =
   except ValueError: 0
 
 @@ Parameter and result modes | var parameter · var result · lent · sink · openArray
-? Accept x as a writable integer slot. | var precedes the type on the right of the parameter colon.
+? Accept x as a writable integer slot. | Given `var n = 3`, calling `bump(n)` makes `x` another name for the caller's `n`. The increment leaves `n` equal to `4`. A literal such as `3` cannot supply a writable slot.
 proc bump(x: «var int») = inc x
-? Return a writable slot from x. | var after the result colon describes a location the caller can assign through.
+? Return a writable slot from x. | The first `var` lets `slot` receive a location. The second lets it return that location. Thus `slot(n) = 8` writes directly to `n`. Dropping the second `var` would return an integer value instead.
 proc slot(x: var int): «var int» = x
-? Borrow a string for reading as the return type. | lent qualifies the result type. The expression refers to the parameter's storage.
+? Borrow a string for reading as the return type. | `view(s).len` can inspect the caller's existing string without constructing a new owned result. Unlike a `var` result, `lent` does not let you assign through the call. The borrowed storage must stay alive.
 proc view(x: string): «lent string» = x
-? Accept a string as a sink parameter. | sink belongs on the type, not before the parameter name.
+? Accept a string as a sink parameter. | `sink` allows a routine to take ownership of its argument. If `take(s)` is the last use of `s`, Nim can move it. If you read `s` again afterward, the call must preserve its value, which may require a copy.
 proc take(x: «sink string») = discard
 ? Accept either an array or sequence of int. | The element type goes inside brackets after openArray.
 func size(xs: «openArray[int]»): int = xs.len
 ! 1 | int | Without var the integer parameter cannot be incremented.
 
 @@ Headers and overloads | forward declaration · overload · routine header · named call · definition
-? Forward-declare f with one int argument and an int result. | The header ends after the result type. There is no equals sign yet.
+? Forward-declare f with one int argument and an int result. | Stopping before `=` tells the compiler how `f` can be called without giving its body yet. The next function can therefore call `f(x)` even though its implementation appears farther down.
 «func f(x: int): int»
 ? Call the forward-declared function from g. | A forward declaration introduces a callable signature before its body.
 func g(x: int): int = «f(x)»
 ? Supply the missing definition by repeating the same header. | The parameter names, types and return type match the earlier declaration.
 «func f(x: int): int =» x
-? Overload f with a string parameter named x. | A different input type distinguishes this declaration from the int overload.
+? Overload f with a string parameter named x. | Compare `f(12)` and `f("12")`. The first selects the integer body and returns `12`; the second selects the string body and returns its length, `2`. Both return `int`, so the argument is what distinguishes them.
 func f(«x: string»): int = x.len
 ? Call the string overload with a named argument x set to the empty string. | The supplied argument type selects the overload.
 let n = «f(x = "")»
@@ -62,9 +62,9 @@ let n = «f(x = "")»
 func count(xs: «varargs[int]»): int = xs.len
 ? Supply three separate arguments. | Commas at this level separate elements collected by varargs.
 let a = count(«1, 2, 3»)
-? Supply an existing array as the argument list. | A compatible array can supply the entire list in one expression.
+? Supply an existing array as the argument list. | `count([4, 5])` supplies two integers to `xs`, just as `count(4, 5)` would. It does not count the array as one item: the declared element type is `int`.
 let b = count(«[4, 5]»)
-? Use the dollar operator to convert arguments to strings. | The second varargs parameter names the converter. Backticks quote the operator.
+? Use the dollar operator to convert arguments to strings. | The first type says what the body receives: strings. The second entry names the conversion. For `show(1, "x", true)` the integer and boolean become `"1"` and `"true"` before the body sees them.
 proc show(xs: varargs[string, «`$`»]) = discard
 show(1, "x", true)
 ? Allow a call whose result is ignored. | A declaration pragma follows the result type and precedes equals.
@@ -72,7 +72,7 @@ proc value(): int «{.discardable.}» = 1
 value()
 
 @@ Iterators | iterator · yield · tuple yield · inline iterator · closure iterator
-? Declare an iterator named two yielding int values. | The result annotation names the type of each yielded element.
+? Declare an iterator named two yielding int values. | `: int` describes one item. The first `yield` supplies `1` to the loop body. When the loop asks for another item, execution continues after that `yield` and supplies `2`.
 «iterator two(): int =»
   yield 1
   yield 2
@@ -81,7 +81,7 @@ for n in «two()»: discard n
 ? Yield a pair with elements 1 and 2. | A tuple is one yielded value with two components.
 iterator pair(): (int, int) =
   «yield (1, 2)»
-? Bind that iterator's outputs as x and y. | A tuple-yielding iterator supports two loop bindings.
+? Bind that iterator's outputs as x and y. | `pair()` explicitly names an iterator that yields a tuple. Its first and only yield gives `x = 1` and `y = 2`. With an ordinary sequence in place of `pair()`, two names would instead request index and item.
 for «x, y» in pair(): discard x + y
 ? Give the iterator a resumable closure calling convention. | The closure pragma follows the element type, before the body.
 iterator steps(): int «{.closure.}» =

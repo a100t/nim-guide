@@ -59,6 +59,7 @@ def check_book(sheets):
         answer = doc[constructs+len(units)+b.number]
         assert compact(b.prompt) in compact(work.get_text())
         assert compact(b.code) in compact(answer.get_text())
+        assert compact(b.note.replace('`','')) in compact(answer.get_text()), b.title
         assert answer.number in {l['page'] for l in work.get_links()}
         assert work.number in {l['page'] for l in answer.get_links()}
     assert 'recall.nim' in doc[-1].get_text()
@@ -93,6 +94,8 @@ def check_book(sheets):
             for f in s.forms:
                 body = f.replace(GAP) if drill else f.code
                 assert compact(body) in text, (s.n,body,text[:450])
+                if not drill:
+                    assert compact(f.note.replace('`','')) in text, (s.n,f.note)
                 if f.expected:
                     assert compact(f.assertion()) in text, (s.n,f.assertion())
             if drill:
@@ -133,10 +136,15 @@ def check_site(sheets):
         browser = pw.chromium.launch(channel=os.environ.get('BROWSER_CHANNEL') or None)
         page = browser.new_page(offline=True, java_script_enabled=False)
         page.set_default_timeout(6000)
+        page.set_default_navigation_timeout(60000)
         page.goto(site.as_uri())
         assert page.locator('script').count()==0
         assert not page.locator('a[href^="#"]').evaluate_all('links => links.map(a => a.hash.slice(1)).filter(id => !document.getElementById(id))')
         assert page.locator('.sheet section .answer pre:first-child').all_text_contents()==[f.code for s in sheets for f in s.forms]
+        notes = [f.note.replace('`','') for s in sheets for f in s.forms]
+        assert page.locator('.sheet section .answer .rule').all_text_contents()==notes
+        assert page.locator('.sheet .gap .solution .rule').all_text_contents()==notes
+        assert page.locator('.construction .solution .rule').all_text_contents()==[b.note.replace('`','') for b in blocks.blocks()]
         assert page.locator('.sheet .import pre').all_text_contents()==[s.imports for s in sheets if s.imports]
         assert page.locator('.sheet .answer .check').all_text_contents()==[f.assertion() for s in sheets if s.imports for f in s.forms]
         assert page.locator('.result .check').all_text_contents()==[f.assertion(True) for s in sheets if s.imports for f in s.forms]

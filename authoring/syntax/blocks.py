@@ -11,6 +11,7 @@ class Block:
     prompt: str
     code: str
     tests: str
+    note: str
 
     @property
     def name(self):
@@ -35,18 +36,19 @@ class Block:
     def card(self):
         return dict(mode='block',id=f'block:{self.number:02}',sheet=self.sheet,
                     question=f'{self.label} · {len(self.lines)} lines, two spaces per level\n{self.prompt}',
-                    key=self.code, note='Check: '+self.tests, context='Leading spaces: '+self.indent)
+                    key=self.code, note=self.note+'\nCheck: '+self.tests, context='Leading spaces: '+self.indent)
 
 
 def blocks():
     items = []
     for i,entry in enumerate((HERE/'blocks.txt').read_text(encoding='utf8').strip().split('\n\n'),1):
-        header,prompt,rest = entry.split('\n',2)
+        header,detail,prompt,rest = entry.split('\n',3)
+        assert detail.startswith('> ') and detail.count('`') % 2 == 0, header
         sheet,title = header.removeprefix('@@ ').split(' | ')
         code,tests = rest.split('\n==\n')
         assert 'doAssert ' in tests and '\t' not in code and len(code.splitlines())>1, title
         assert all(line.rstrip()==line and len(line)<=50 for line in rest.splitlines()), title
-        items.append(Block(i,int(sheet),title,prompt,code,tests))
+        items.append(Block(i,int(sheet),title,prompt,code,tests,detail[2:]))
     return items
 
 

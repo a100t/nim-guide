@@ -11,10 +11,10 @@ let b = s.«toUpperAscii»
 ? Uppercase just the initial ASCII letter. | The B was already uppercase. The suffix is preserved rather than lowercased.
 let c = s.«capitalizeAscii»
 = c | "ABc"
-? Compare s with abc ignoring ASCII case. | A comparison function returns zero for a match, rather than true.
+? Compare s with abc ignoring ASCII case. | The uppercase `B` in `"aBc"` is the only difference. Ignoring case makes the strings equal, so the comparison returns `0`. In a condition, write `s.cmpIgnoreCase("abc") == 0` to get a boolean.
 let d = s.«cmpIgnoreCase("abc")»
 = d | 0
-? Compare s with a_bc ignoring ASCII case and underscores. | cmpIgnoreStyle is a string comparison. It need not follow the compiler's initial-letter rule for identifiers.
+? Compare s with a_bc ignoring ASCII case and underscores. | First ignore the underscore, then compare the letters without regard to ASCII case. This treats `"aBc"` and `"a_bc"` as equal. Unlike Nim identifier matching, this string comparison also ignores case on the first letter.
 let e = s.«cmpIgnoreStyle("a_bc")»
 = e | 0
 ! 4 | cmpIgnoreCase('a') | The other operand must also be a string.
@@ -28,13 +28,13 @@ s.«removePrefix("x:")»
 ? Check the final two bytes for a colon followed by a. | endsWith returns a boolean and performs no edit.
 let ok = s.«endsWith(":a")»
 = ok | true
-? Turn off trailing trimming while keeping the default leading trim. | The argument controls whether whitespace is stripped from the right.
+? Turn off trailing trimming while keeping the default leading trim. | `trailing = false` turns off the operation on the right edge, so the final space stays. The omitted `leading` argument still defaults to true and removes the first space.
 let left = " a ".strip(«trailing = false»)
 = left | "a "
 ? Split a string containing both CRLF and LF into lines. | The final terminator leaves an empty suffix. The CRLF pair is a single separator.
 let rows = "a\r\nb\n".«splitLines()»
 = rows | @["a", "b", ""]
-? Count overlapping copies of aa with a named argument. | Starting positions zero and one both count when overlapping matches are enabled.
+? Count overlapping copies of aa with a named argument. | In `"aaa"`, the first `"aa"` occupies positions 0 and 1. Allow overlap and the next search starts at 1, finding the pair at 1 and 2. Without overlap it starts at 2, where only one letter remains.
 let n = "aaa".count("aa", «overlapping = true»)
 = n | 2
 ! 1 | removePrefix(1) | The prefix here is a string, not a count to remove.
@@ -45,14 +45,14 @@ let n = "aaa".count("aa", «overlapping = true»)
 let s = "  x1=abc,42"
 var i = «skipWhitespace(s)»
 = i | 2
-? Read an identifier into key at offset i and advance by its length. | The second argument is writable. A leading letter and following digit form one identifier.
+? Read an identifier into key at offset i and advance by its length. | The cursor starts at `2`, just after the spaces. `parseIdent` writes `"x1"` into `key` and returns `2` for the bytes consumed. `i += 2` moves the cursor to `4`, the position of `=`.
 var key: string
 i += «parseIdent(s, key, i)»
 = (key, i) | ("x1", 4)
 ? Consume exactly the string equals at the current cursor. | skip returns the matched byte count or zero. It does not scan forward for a later occurrence.
 i += «skip(s, "=", i)»
 = i | 5
-? Copy up to the comma into val. Use a char delimiter. | The count stops before the comma. Inspect s at the new offset to check that the separator is there.
+? Copy up to the comma into val. Use a char delimiter. | At offset `5`, the next three bytes spell `"abc"`. The parser consumes them but leaves the comma at offset `8`. That's why the next snippet uses `inc i` before reading the digits.
 var val: string
 i += «parseUntil(s, val, ',', i)»
 = (val, s[i]) | ("abc", ',')
@@ -68,7 +68,7 @@ i += «parseWhile(s, digits, {'0'..'9'}, i)»
 ? Render 7 with at least three decimal digits. | intToStr takes the value first and the minimum number of digits second.
 let decimal = «intToStr(7, 3)»
 = decimal | "007"
-? Render 5 using four binary digits. | toBin returns characters without a 0b prefix.
+? Render 5 using four binary digits. | The integer `5` has binary digits `101`. Width four adds a leading zero, producing `"0101"`. The result is text, so a later parser must know the base; the string contains no `0b` prefix.
 let binary = «toBin(5, 4)»
 = binary | "0101"
 ? Parse the binary string back to an int in dot form. | The function name selects base two.
@@ -83,13 +83,13 @@ let f = formatFloat(1.5, «ffDecimal, 2»)
 
 @@ URI components | encodeUrl · decodeUrl · encodeQuery · decodeQuery · parseUri
 > import std/uri
-? Encode a space as percent-20 by turning plus substitution off. | The input plus is literal data, so it is itself percent encoded.
+? Encode a space as percent-20 by turning plus substitution off. | In `"a b+"`, the space and the literal plus must stay distinguishable. `usePlus = false` writes the space as `%20`. The plus becomes `%2B`, so decoding can reconstruct both characters.
 let s = encodeUrl("a b+", «usePlus = false»)
 = s | "a%20b%2B"
 ? Recover the original string with decodeUrl. | Decode the escaped component before comparing it with plain text.
 let plain = s.«decodeUrl»
 = plain | "a b+"
-? Build a query string from one pair, using default space encoding. | The input is a sequence or array of two-element tuples. The key and value are encoded separately.
+? Build a query string from one pair, using default space encoding. | The outer brackets hold a list of entries. The inner parentheses pair the key `"x"` with the value `"a b"`. Encoding inserts `=` between them and uses `+` for the space, giving `x=a+b`.
 let q = «encodeQuery([("x", "a b")])»
 = q | "x=a+b"
 ? Iterate over decoded pairs from q. | Two iterator bindings capture the key and the decoded value, in that order.
@@ -112,7 +112,7 @@ let a = s.«readChar()»
 ? Query the cursor without consuming input. | getPosition reports the offset of the next byte.
 let pos = s.«getPosition()»
 = pos | 1
-? Read the rest of the current line into text and capture the success flag. | This overload removes the line ending and writes through its argument.
+? Read the rest of the current line into text and capture the success flag. | `readChar` already consumed the `a`, so `readLine` starts at `b`. It reads through the newline but stores just `"b"` in `text`. The returned `true` means a line was available. The next read would start at `c`.
 var text: string
 let ok = s.«readLine(text)»
 = (ok, text) | (true, "b")

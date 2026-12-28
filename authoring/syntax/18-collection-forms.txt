@@ -4,7 +4,7 @@ Collection expressions
 ? Repeat the integer 3 four times. | repeat takes an element, then a count. A sequence is returned here because the element is an int.
 let a = «repeat(3, 4)»
 = a | @[3, 3, 3, 3]
-? Repeat the whole sequence twice without adding a nesting level. | cycle duplicates the input elements in order. Repeating the sequence as one element would give nested sequences.
+? Repeat the whole sequence twice without adding a nesting level. | `xs.cycle(2)` walks the elements twice, giving `@[1, 2, 1, 2]`. With `repeat(xs, 2)`, the item being repeated is the sequence itself, so the result has another layer: `@[@[1, 2], @[1, 2]]`.
 let xs = @[1, 2]
 let b = xs.«cycle(2)»
 = b | @[1, 2, 1, 2]
@@ -15,7 +15,7 @@ let c = «concat(xs, xs)»
 let ns = @[8, 3, 1]
 let l = ns.«foldl(a - b)»
 = l | 4
-? Fold the same subtraction from the right. | Now the right-hand pair is evaluated first: 8 minus (3 minus 1).
+? Fold the same subtraction from the right. | Keep the values in their original order and change the parentheses. `foldl` computes `(8 - 3) - 1 = 4`. `foldr` computes `8 - (3 - 1) = 6`. Addition would have hidden the difference.
 let r = ns.«foldr(a - b)»
 = r | 6
 
@@ -25,13 +25,13 @@ let r = ns.«foldr(a - b)»
 var xs = @[1, 2, 3, 4]
 let ok = xs.«isSorted()»
 = ok | true
-? Rotate the sequence left by one position. | rotateLeft changes the order in the existing sequence. The first item moves to the back.
+? Rotate the sequence left by one position. | Every item moves one slot left except the first, which wraps to the end. Thus `@[1, 2, 3, 4]` becomes `@[2, 3, 4, 1]`. No item is discarded and the length stays four.
 xs.«rotateLeft(1)»
 = xs | @[2, 3, 4, 1]
 ? Exchange the first and last slots using end-relative indexing. | Both operands of swap must be writable locations.
 «swap(xs[0], xs[^1])»
 = xs | @[1, 3, 4, 2]
-? Reverse the usual comparator by exchanging the operands of cmp. | sort calls the comparator repeatedly. Reversing its inputs orders the larger values first.
+? Reverse the usual comparator by exchanging the operands of cmp. | A negative comparison means the first argument should come first. For `desc(4, 2)`, the body computes `cmp(2, 4)`, which is negative. That puts `4` before `2` without subtracting the operands.
 func desc(a, b: int): int = «cmp(b, a)»
 xs.sort(desc)
 = xs | @[4, 3, 2, 1]
@@ -54,7 +54,7 @@ s.«incl(2)»
 ? Remove the value 2 from the ordered set. | Excluding a member deletes its position in the iteration order.
 s.«excl(2)»
 = toSeq(s.items) | @[1]
-? Reinsert 2 after the deletion. | A fresh insertion now places it after 1.
+? Reinsert 2 after the deletion. | Compare the two calls to `incl(2)`. The first found an existing member and kept its position. After `excl(2)`, the same call adds a new entry at the end. The members match the initial set, but the order is now `1, 2`.
 s.«incl(2)»
 = toSeq(s.items) | @[1, 2]
 ! 2 | contains("1") | The sequence used to construct this ordered set contained integers.
@@ -67,21 +67,21 @@ let t = «newTable[string, int]()»
 ? Insert 1 under the string key a. | A subscript on a table reference supports ordinary assignment.
 «t["a"] = 1»
 = t["a"] | 1
-? Increment the count through the second handle. | The alias refers to the same table. A lookup through t observes the update.
+? Increment the count through the second handle. | `newTable` returned a reference. `let other = t` copies that reference, so `other["a"]` and `t["a"]` reach the same slot. The `let` prevents assigning a different handle to `other`, but the slot still changes from `1` to `2`.
 let other = t
 «inc other["a"]»
 = t["a"] | 2
 ? Create a value table with sequence buckets. | The nested brackets belong to the bucket type. initTable returns a value rather than a TableRef.
 var bins = «initTable[char, seq[int]]()»
 = bins.len | 0
-? Insert an empty sequence if needed and append 7 to the returned slot. | mgetOrPut returns a writable expression, so add mutates the bucket in the table itself.
+? Insert an empty sequence if needed and append 7 to the returned slot. | Follow the chain in order. `mgetOrPut('x', @[])` creates the bucket on the first visit and returns its location. `add 7` writes there directly. Binding the result to a separate local sequence before appending would edit a copy.
 bins.«mgetOrPut('x', @[]).add 7»
 = bins['x'] | @[7]
 ! 5 | getOrDefault('x', @[]).add 7 | An ordinary lookup does not give add a writable sequence slot.
 
 @@ Nested options | option · Option.filter · flatten · isNone · map callback
 > import std/options
-? Wrap a nil reference using the nil-aware constructor. | option on a nil reference produces an empty option. A non-nil reference would be wrapped as present.
+? Wrap a nil reference using the nil-aware constructor. | Before `new(p)`, `p` points to nothing and `option(p)` is empty. After allocation `p` points to an integer initialized to zero. The reference exists, so the option is present even though the integer is zero.
 var p: ref int
 let a = «option(p)»
 = a.isNone | true
@@ -93,7 +93,7 @@ let b = «option(p)»
 func pos(x: int): bool = x > 0
 let c = some(0).«filter(pos)»
 = c | none(int)
-? Map an option-returning callback over an existing option. | map adds its own outer layer even when the callback already returns an option.
+? Map an option-returning callback over an existing option. | Trace the wrappers: `map` extracts `2`, then `wrap(2)` returns `some(2)`. Finally `map` wraps that result once more, giving `some(some(2))`. `flatMap(wrap)` would keep just the callback's layer.
 func wrap(x: int): Option[int] = some(x)
 let d = some(2).«map(wrap)»
 = d | some(some(2))
@@ -114,9 +114,9 @@ let product = xs.«prod»
 ? Find the greatest common divisor of 12 and 18. | The routine takes two integer operands.
 let d = «gcd(12, 18)»
 = d | 6
-? Find the least common multiple of the same integers. | The result is the smallest positive common multiple for these positive inputs.
+? Find the least common multiple of the same integers. | `gcd(12, 18)` gives `6`, which divides both numbers. `lcm(12, 18)` goes in the other direction: both divide `36`. It is the first positive value where the lists `12, 24, 36` and `18, 36` meet.
 let m = «lcm(12, 18)»
 = m | 36
-? Raise 2 to the fifth power with the binary integer operator. | Between two operands the caret supplied by math computes a power. Prefix caret in an index has a different role.
+? Raise 2 to the fifth power with the binary integer operator. | Here `^` has a value on each side, so the integer power operation from `math` computes `2 * 2 * 2 * 2 * 2`. In `xs[^1]` there is no left operand for the caret; it counts back from the end.
 let n = «2 ^ 5»
 = n | 32

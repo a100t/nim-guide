@@ -1,15 +1,15 @@
 Generic syntax
 @@ Type parameters | generic proc · [T] · inference · instantiation · type arguments
-? Introduce type parameter T on id. | The type parameter list goes between the routine name and its ordinary parameters.
+? Introduce type parameter T on id. | The brackets introduce a type name for this definition. Read `x: T` and the final `: T` together: whatever type goes in must also come out. `T` stands for a type; `x` holds a value.
 func id«[T]»(x: T): T = x
-? Call id on 3 with an explicit int specialization. | Square brackets select the type. Parentheses pass the value.
+? Call id on 3 with an explicit int specialization. | Substitute `int` for both uses of `T`. The signature for this call becomes `func id(x: int): int`. The brackets choose that signature; `(3)` passes the argument.
 let a = «id[int](3)»
-? Let id infer its type from the char z. | Leaving off the brackets lets the compiler infer T from the argument.
+? Let id infer its type from the char z. | The single quotes make `'z'` a `char`, so `id('z')` means `id[char]('z')`. Switch to double quotes and Nim infers `string` for both the argument and the result.
 let b = «id('z')»
-? Introduce two independent type parameters A and B. | A comma separates unconstrained names in a single list.
+? Introduce two independent type parameters A and B. | Separate letters allow the types to differ. With `A = int` and `B = string`, the result `(A, B)` becomes `(int, string)`. One shared `T` would tie the argument types together.
 func pair«[A, B]»(a: A; b: B): (A, B) =
   (a, b)
-? Specialize pair with int first and string second. | Supply type arguments in declaration order.
+? Specialize pair with int first and string second. | Match the bracket arguments to `A` and `B` in order. Then match the values `1` and `"x"` to `a` and `b`. The result `t` is the tuple `(1, "x")`; its fields can have different types.
 let t = pair«[int, string]»(1, "x")
 ! 1 | (T) | Generic declarations use square brackets; parentheses start the value parameter list.
 
@@ -17,24 +17,24 @@ let t = pair«[int, string]»(1, "x")
 ? Give the object Box one type parameter T. | The parameter is in scope inside the type body.
 type Box«[T]» = object
   value: T
-? Construct a Box of int containing 7. | Specialize the type before giving the field initializer.
+? Construct a Box of int containing 7. | First `Box[int]` makes the field type `int`. Then `(value: 7)` initializes that field. The colon belongs to the object constructor, exactly as it would for a non-generic object.
 let x = «Box[int](value: 7)»
 ? Define Rows as a sequence of sequences of T. | Each pair of brackets belongs to the type immediately before it.
 type Rows[T] = «seq[seq[T]]»
 ? Declare r as Rows of float. | An alias with parameters is specialized in the same way as an object.
 var r: «Rows[float]»
-? Extract T from a Box of T in the parameter type. | The same T appears in both the nested argument and the result.
+? Extract T from a Box of T in the parameter type. | For `unbox(x)` the compiler matches the actual type `Box[int]` against `Box[T]` and infers `T = int`. That also fixes the return type, so the caller gets `7` rather than another box.
 func unbox[T](b: «Box[T]»): T = b.value
 ! 2 | Box[int](value = 7) | Specialization does not change the colon syntax for a field.
 
 @@ Constraints | SomeInteger · generic constraint · union type · type class · concept
 ? Constrain T to Nim's integer type class. | A colon inside the generic list introduces a constraint.
 func twice[T: «SomeInteger»](x: T): T = x + x
-? Accept either int or string using the union operator. | A vertical bar joins alternatives in a type class.
+? Accept either int or string using the union operator. | The vertical bar lists types a generic argument may have. `keep(1)` and `keep("x")` below select different concrete types at compile time. A value does not carry a runtime tag saying which alternative it is.
 type Atom = «int | string»
 ? Restrict T using the named Atom constraint. | A named type class can stand after the constraint colon.
 func keep[«T: Atom»](x: T): T = x
-? Introduce an operation-based concept with placeholder x. | The indented requirements describe expressions that must type-check.
+? Introduce an operation-based concept with placeholder x. | Imagine substituting a candidate for `x`. A string satisfies `x.len is int` because its length is an integer. An ordinary `int` fails because it has no length. The compiler checks the expression without running it.
 type Sized = «concept x»
   x.len is int
 ? Use Sized as a parameter constraint. | In parameter position a type class makes this an implicitly generic function.
@@ -46,24 +46,24 @@ let n = width("ab")
 func next(x: int): «auto» = x + 1
 ? Declare y with the type of next(2). | typeof takes an expression and supplies a type.
 var y: «typeof(next(2))»
-? Accept a type itself, binding its identity to T. | A typedesc parameter takes a type such as int, without constructing a value.
+? Accept a type itself, binding its identity to T. | In `zero(int)`, the argument is the type `int`. This fixes `T` to `int`, so `default(T)` returns `0`. With `zero(string)` the same body returns `""`. Passing `0` would supply a value where a type is required.
 func zero[T](t: «typedesc[T]»): T = default(T)
 let z = zero(int)
-? Test whether y has type int. | is checks a type relation during compilation, not equality of values.
+? Test whether y has type int. | `y is int` asks what type `y` has. `y == 0` asks what value it currently holds. Assigning `7` to `y` could change the second answer but never the first.
 const a = y «is» int
 ? Express that y does not have type string in one operator. | isnot is spelled as a single word.
 const b = y «isnot» string
 ! 4 | == | Equality would try to compare a value to a type.
 
 @@ Static parameters | static[int] · array length · static argument · generic separator
-? Capture an integer constant N as a generic parameter. | static wraps a value's type in brackets. N is then a compile-time integer.
+? Capture an integer constant N as a generic parameter. | In `Vec[4]`, `N` stands for the number `4`, so `array[N, int]` becomes `array[4, int]`. This number is part of the type. `Vec[3]` and `Vec[4]` have different types.
 type Vec[N: «static[int]»] = array[N, int]
 ? Create an instance of Vec of length 4. | The argument between brackets is a value, not a type.
 var v: «Vec[4]»
 ? Group a static N and a type T in a generic header. | The semicolon closes the constrained N group before introducing T.
 func first[«N: static[int]; T»](
     a: array[N, T]): T = a[0]
-? Pass the length and element type explicitly. | A static argument and a type argument share the same bracket list.
+? Pass the length and element type explicitly. | Match arguments in declaration order: `4` supplies the static value `N`, `int` supplies the type `T`, and `v` supplies the array. `first(v)` can infer both bracket arguments from the array type.
 let x = first«[4, int]»(v)
 ? Require an ordinary parameter n to be known at compile time. | The signature can use n in the return type because it is static.
 func zeros(n: «static[int]»): array[n, int] =
@@ -72,7 +72,7 @@ let a = zeros(2)
 ! 5 | int | A runtime parameter cannot determine a fixed array's type.
 
 @@ Type-dependent branches | when T is · elif T is · default · compiles · generic return
-? Select a branch when the generic T is a string. | Only the selected when branch must type-check for a particular instantiation.
+? Select a branch when the generic T is a string. | `size("ab")` selects `x.len`, which gives `2`. For `size(3)`, Nim selects `sizeof(int)` and never tries to find a length operation for `3`. A runtime `if` would still check both branches.
 func size[T](x: T): int =
   «when T is string:» x.len
   else: sizeof(T)
@@ -85,7 +85,7 @@ func kind[T](x: T): int =
 func blank[T](): T = «default(T)»
 ? Request the string specialization of blank with no value arguments. | The empty call parentheses follow the generic arguments.
 let s = «blank[string]()»
-? Probe the expression x.len while compiling the specialization. | compiles tests the entire expression. Both the variable and its operation matter.
+? Probe the expression x.len while compiling the specialization. | Unlike `T is string`, `compiles(x.len)` asks whether the operation is available. A sequence can satisfy that test too. For `count(1)`, the probe gives false and the fallback returns `0`.
 func count[T](x: T): int =
   when «compiles(x.len)»: x.len
   else: 0

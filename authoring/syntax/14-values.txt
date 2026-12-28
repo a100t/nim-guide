@@ -7,14 +7,14 @@ let a = «some(0)»
 ? Construct an empty option of int with a type argument in parentheses. | No payload is available to infer the element type. none accepts the type itself.
 let b = «none(int)»
 = b.isNone | true
-? Extract b with a fallback of 7. | The overload of get taking a default handles absence. A bare get requires a present value.
+? Extract b with a fallback of 7. | `b.get(7)` gives `7` because `b` is empty. `a.get(7)` would give `0` because `a` contains a real zero. The fallback depends on presence, not on whether the stored value looks empty.
 let n = b.«get(7)»
 = n | 7
 ? Apply the ordinary function incOne to a while preserving the option wrapper. | map wraps the return value once. An absent input skips the callback.
 func incOne(x: int): int = x + 1
 let c = a.«map(incOne)»
 = c | some(1)
-? Apply the option-returning function pos to a without nesting options. | flatMap expects the callback itself to return an option. Here pos rejects zero.
+? Apply the option-returning function pos to a without nesting options. | `a` contains `0`, so the callback runs. `pos(0)` returns `none(int)`. `flatMap` returns that option directly. With `map` the result would have two layers: `some(none(int))`.
 func pos(x: int): Option[int] =
   if x > 0: some(x) else: none(int)
 let d = a.«flatMap(pos)»
@@ -32,10 +32,10 @@ let n = j«["n"].getInt»
 ? Read the string at key s without its JSON quotes. | getStr returns the text. The dollar operator would serialize the node including its quotes.
 let s = j["s"].«getStr»
 = s | "x"
-? Look up an absent field named k with the nil-returning accessor. | Braces return nil for a missing path. Check for nil before using kind.
+? Look up an absent field named k with the nil-returning accessor. | The object has no `"k"`. Braces return `nil` for this missing path; brackets would raise `KeyError`. Check `missing != nil` before reading `missing.kind`, since there is no node to inspect.
 let missing = j«{"k"}»
 = missing == nil | true
-? Inspect the kind of the present field z. | A JSON null is a real node of kind JNull. It differs from an absent key.
+? Inspect the kind of the present field z. | `"z"` is present, but its JSON value is `null`. Nim represents it with a node whose tag is `JNull`. The earlier missing `"k"` and this explicit null therefore need two different tests.
 let tag = j«["z"].kind»
 = tag | JNull
 
@@ -47,7 +47,7 @@ let j = «%*»{"n": 3}
 ? Replace the integer node with 4 using the single percent operator. | The subscript assignment expects a JsonNode. Prefix percent converts the integer.
 j["n"] = «%4»
 = j["n"].getInt | 4
-? Decode j into the object type Box. | jsonTo receives the input node first and a destination type second.
+? Decode j into the object type Box. | `jsonTo(j, Box)` matches the key `"n"` with the field named `n` and converts the node into the field's declared type. Afterward `b.n` is an `int`, whereas `j["n"]` is still a JSON node.
 type Box = object
   n: int
 let b = «jsonTo(j, Box)»
@@ -62,10 +62,10 @@ let text = «$node»
 
 @@ Numeric functions | floorDiv · floorMod · floor · ceil · sqrt
 > import std/math
-? Divide negative seven by three, rounding the quotient down. | floorDiv rounds toward negative infinity. Integer div truncates toward zero instead.
+? Divide negative seven by three, rounding the quotient down. | The exact quotient lies between `-3` and `-2`. `floorDiv` takes the lower integer, `-3`. `div` takes the one nearer zero, `-2`. You need a negative, non-integral quotient to see the difference.
 let q = «floorDiv(-7, 3)»
 = q | -3
-? Compute the matching floor-based remainder. | For a positive divisor, floorMod gives a nonnegative remainder. Here -7 equals -3 times 3 plus 2.
+? Compute the matching floor-based remainder. | Start with the quotient you chose. With floor division, `-7 = (-3 * 3) + 2`, so `floorMod` gives `2`. With truncation, `-7 = (-2 * 3) - 1`, so ordinary `mod` gives `-1`.
 let r = «floorMod(-7, 3)»
 = r | 2
 ? Round negative 1.25 down to an integral float. | floor preserves a floating return type. Convert separately to obtain an int.
@@ -83,13 +83,13 @@ let c = «sqrt(81.0)»
 ? Construct a Time for Unix second 60. | The argument to fromUnix counts seconds since the epoch. toUnix converts back to a count.
 let t = «fromUnix(60)»
 = t.toUnix | 60
-? Obtain UTC calendar fields from t. | utc returns a DateTime in a fixed zone so the fields do not depend on the local time zone.
+? Obtain UTC calendar fields from t. | `t` identifies an instant. To ask what minute that instant falls in, you need a time zone. `t.utc` supplies UTC: 60 seconds after midnight is `00:01:00`, so the minute field is `1`.
 let dt = t.«utc»
 = dt.minute | 1
 ? Format dt with two digits each for hours, minutes and seconds. | HH denotes a 24-hour clock. Lowercase mm denotes minutes; uppercase MM would denote a month.
 let stamp = dt.«format("HH:mm:ss")»
 = stamp | "00:01:00"
-? Build a duration of 1250 milliseconds with a named argument. | inSeconds returns whole seconds. The fraction stays in the duration itself.
+? Build a duration of 1250 milliseconds with a named argument. | `d` represents one second plus 250 milliseconds. `d.inSeconds` reports just the whole second. That conversion does not change `d`, so the later subtraction can still recover all `1250` milliseconds.
 let d = initDuration(«milliseconds = 1250»)
 = d.inSeconds | 1
 ? Express the duration between finish and t in milliseconds. | Time minus Time produces a Duration. Parenthesize the subtraction before the dot call.
@@ -102,7 +102,7 @@ let ms = «(finish - t).inMilliseconds»
 ? Join dir and a.b.txt with the path operator. | Slash between strings uses the platform separator. joinPath is the equivalent named call here.
 let p = "dir" «/» "a.b.txt"
 = p | joinPath("dir", "a.b.txt")
-? Split p into a named tuple with dir, name and ext. | The last extension includes its dot. Earlier dots stay in the stem.
+? Split p into a named tuple with dir, name and ext. | For the final component `a.b.txt`, split at the last dot. The name is `"a.b"` and the extension is `".txt"`. The directory goes into `parts.dir`. Use `extractFilename` when you need name and extension together.
 let parts = «splitFile(p)»
 = (parts.name, parts.ext) | ("a.b", ".txt")
 ? Replace the last extension with csv, omitting the dot from the argument. | changeFileExt computes a new path string. The original p remains available.

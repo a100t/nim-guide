@@ -2,13 +2,13 @@ Built-in types
 @@ Tuples | tuple · named tuple · singleton tuple · tuple fields · tuple assignment
 ? Declare a positional int and string pair type. | A comma separates types inside parentheses.
 type Pair = «(int, string)»
-? Declare named integer fields x and y with a shared type. | Named tuple types use square brackets after tuple.
+? Declare named integer fields x and y with a shared type. | `tuple[x, y: int]` describes the type. The comma groups both names under `int`. A value of this type can be read by name, as in `p.y`, or by position, as in `p[1]`.
 type XY = «tuple[x, y: int]»
 ? Construct a named tuple with x equal to 1 and y equal to 2. | The value uses parentheses and colons, not equals signs.
 let p = «(x: 1, y: 2)»
-? Make 7 the only element of a tuple. | The trailing comma separates a singleton tuple from a grouped expression.
+? Make 7 the only element of a tuple. | The comma changes the type. `(7)` still evaluates to the integer `7`. `(7,)` constructs a one-element tuple, so you need `t[0]` to get that integer back.
 let t: (int,) = «(7,)»
-? Swap a and b with tuple assignment. | The left side names existing variables. Omit let and var.
+? Swap a and b with tuple assignment. | Nim obtains both right-hand values before writing either destination. Starting at `a = 1`, `b = 2`, this leaves `a = 2`, `b = 1`. Separate statements `a = b; b = a` would leave two copies of `2`.
 var a = p.x
 var b = p[1]
 «(a, b) = (b, a)»
@@ -17,23 +17,23 @@ var b = p[1]
 @@ Arrays | array · index type · indexed literal · low · high
 ? Declare an array of three integers. | The first parameter is a length or index type; the second is the element type.
 var a: «array[3, int]»
-? Use indices 1 through 3 and elements of type char. | An explicit ordinal range changes the low and high indices.
+? Use indices 1 through 3 and elements of type char. | `array[3, char]` and `array[1..3, char]` both have three slots. The first has indices `0, 1, 2` and the second `1, 2, 3`. A length alone doesn't tell you the first index.
 var b: array[«1..3, char»]
 ? Infer a two-element array containing 4 and 5. | A square-bracket literal without an at sign forms an array.
 let c = «[4, 5]»
-? Start the array literal at index 2 with value 8. | The first index and colon set the starting position. Subsequent positions follow in order.
+? Start the array literal at index 2 with value 8. | In `[2: 8, 9]` the `2` is an index, not an element. This makes `d[2]` equal to `8` and `d[3]` equal to `9`. There are no empty slots at indices zero and one.
 let d = [«2: 8», 9]
 ? Assign d's last value to b's last position as a char. | high returns the actual upper index even for an array with a nonzero lower bound.
 b[«b.high»] = char(d[d.high])
 ! 1 | array[int, 3] | The element type comes last. A numeric value cannot stand there.
 
 @@ Sequences | seq · @[] · newSeq · add · setLen
-? Initialize an explicitly typed empty sequence. | An empty sequence literal needs an element type from its context.
+? Initialize an explicitly typed empty sequence. | `@[]` says that the sequence starts empty. It provides no element to infer a type from, so `seq[int]` on the left supplies the missing information. With `@[1]`, Nim could infer it.
 var a: seq[int] = «@[]»
 ? Convert the fixed array b to a sequence with the prefix operator. | The at sign can precede an array expression as well as an array literal.
 let b = [1, 2]
 let s = «@b»
-? Allocate three integer slots using newSeq. | Square brackets specialize the type; parentheses pass the length.
+? Allocate three integer slots using newSeq. | Read the two pairs of brackets separately. `[int]` answers “what type?” and `(3)` answers “how many?” The result is `@[0, 0, 0]`, so the following append creates a fourth slot.
 var xs = «newSeq[int](3)»
 ? Append 4 with a dot command. | A space instead of parentheses is permitted for this statement call.
 «xs.add 4»
@@ -42,14 +42,14 @@ xs.«setLen(2)»
 ! 1 | [] | Empty brackets by themselves denote an array literal.
 
 @@ Indices and slices | ^1 · ..< · slices · slice assignment · toOpenArray
-? Index the last element relative to the end. | End-relative indices count back from one. The caret precedes the distance.
+? Index the last element relative to the end. | For a sequence, `xs[^k]` uses index `xs.len - k`. Here `^1` selects index `3`, whose value is `4`. A distance of zero would point one past the end.
 var xs = @[1, 2, 3, 4]
 let last = xs[«^1»]
 ? Take indices 1 and 2 with an inclusive slice. | The double-dot slice includes both ends.
 let a = xs[«1..2»]
-? Exclude the last element with an end-relative upper bound. | Leave space between the range token and the caret token.
+? Exclude the last element with an end-relative upper bound. | First resolve `^1` to index `3`. Then `..<` excludes that index, leaving `@[1, 2, 3]`. The space between `..<` and `^` keeps two adjacent operators separate.
 let b = xs[«0 ..< ^1»]
-? Replace the inclusive range 1 through 2 by a one-element sequence. | A sequence slice on the left can change the length.
+? Replace the inclusive range 1 through 2 by a one-element sequence. | The old slice contains `2` and `3`. Replacing both by one `9` leaves `@[1, 9, 4]`. The final `4` moves left by one slot because the sequence got shorter.
 xs[1..2] = «@[9]»
 ? Pass slots 0 and 1 directly as an open array. | toOpenArray takes two inclusive indices, not a start and length.
 proc use(a: openArray[int]) = discard
@@ -59,24 +59,24 @@ use(xs.«toOpenArray(0, 1)»)
 @@ Sets | set · {} · in · notin · union · intersection
 ? Give s the type set of char. | The element type is an ordinal type inside square brackets.
 var s: «set[char]» = {}
-? Include characters a through c and also z in a literal. | Braces hold elements or inclusive ranges, separated by commas.
+? Include characters a through c and also z in a literal. | The range contributes three members: `'a'`, `'b'`, `'c'`. The comma adds `'z'` as a separate member. Braces describe membership, so adding `'b'` again would leave the set unchanged.
 s = «{'a'..'c', 'z'}»
 ? Test that x is absent. | notin is one operator. Use in for membership.
 let absent = 'x' «notin» s
 ? Form the union with the singleton x. | Plus on built-in sets includes members of either side.
 let both = s «+» {'x'}
-? Intersect s with the singleton c. | Asterisk selects common members. Minus computes set difference.
+? Intersect s with the singleton c. | A member must be on both sides of `*`. Only `'c'` qualifies, so `common` is `{'c'}`. In contrast, `s - {'c'}` keeps every member of `s` except `'c'`.
 let common = s «*» {'c'}
 ! 2 | ['a', 'z'] | A bracket literal is an array, not a set.
 
 @@ Aliases and conversions | type alias · distinct · range · conversion · cast
 ? Declare I as an alias of int. | A plain type equation preserves type identity.
 type I «= int»
-? Make Id a separate type represented by int. | distinct precedes the base type.
+? Make Id a separate type represented by int. | `I` above is another spelling for `int`. `Id` is a different type, even though it stores an integer. A parameter of type `Id` accepts `Id(3)` but does not silently accept a plain integer variable.
 type Id = «distinct int»
 ? Define a type limited to integers 1 through 5. | A range type wraps the bounds in square brackets.
 type Small = «range[1..5]»
 ? Explicitly convert 3 to Id. | Conversion uses the type as a callee.
 let x = «Id(3)»
-? Reinterpret the bits of an int32 as uint32. | cast puts the destination type in brackets. A conversion and a bit cast are different operations.
+? Reinterpret the bits of an int32 as uint32. | The signed value `-1'i32` has all 32 bits set. Reading the same bits as `uint32` gives `4_294_967_295`. Use `T(x)` for a value conversion and reserve `cast[T](x)` for cases where the bit representation itself matters.
 let bits = «cast[uint32]»(-1'i32)

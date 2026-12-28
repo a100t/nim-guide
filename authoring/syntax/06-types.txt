@@ -4,9 +4,9 @@ Objects & indirection
 type Day = «enum mon, tue»
 ? Qualify the member tue with its type. | A dot separates the type name from the member.
 let d = «Day.tue»
-? Get the ordinal number of d. | ord is a call. An implicit first enum member has ordinal zero.
+? Get the ordinal number of d. | The first member `mon` gets ordinal `0` and the next, `tue`, gets `1`. Since `d` holds `Day.tue`, `ord(d)` returns the integer `1` while `d` keeps its enum type.
 let n = «ord(d)»
-? Start explicit ordinal values at 4. | The assigned ordinal follows equals. The next member continues from it.
+? Start explicit ordinal values at 4. | Choosing `4` for `lowCode` also determines the next implicit value: `ord(highCode)` is `5`. Declaration position and ordinal can therefore be different numbers.
 type Code = enum lowCode «= 4», highCode
 ? Put the pure pragma on the type name. | For a type declaration the pragma precedes the equals sign.
 type Axis «{.pure.}» = enum x, y
@@ -16,20 +16,20 @@ let a = Axis.x
 ? Define Point as an object type. | The indented suite after object declares fields without let or var.
 type Point = «object»
   x, y: int
-? Construct Point with x set to 1 and y set to 2. | Constructor entries use field colon value, with a space after the colon.
+? Construct Point with x set to 1 and y set to 2. | `Point(...)` constructs a value. Inside it, `x: 1` initializes the field `x`; it does not declare a variable named `x`. Omit `y` here and its ordinary integer default would be `0`.
 var p = Point(«x: 1, y: 2»)
 ? Access the y field with dot syntax. | A field access needs no call parentheses.
 let a = «p.y»
 ? Assign 5 to the x field. | A writable object allows assignment to its fields.
 «p.x = 5»
-? Give field n an integer default of 3. | The field default belongs inside the object declaration.
+? Give field n an integer default of 3. | `Box()` uses the field initializer and produces `b.n == 3`. `Box(n: 0)` explicitly supplies zero, so the default does not run for that field. Omitting an argument and passing zero are different choices.
 type Box = object
   «n: int = 3»
 let b = Box()
 ! 2 | x = 1, y = 2 | Constructor fields take colons. Ordinary named procedure arguments take equals signs.
 
 @@ References | ref object · ref · nil · new · dereference
-? Declare a recursive reference object Node. | The name is in scope in its own fields. The link has type Node, already a reference.
+? Declare a recursive reference object Node. | `Node` already names a reference type. Its `link: Node` field stores a reference to another node, so it doesn't need space for an entire second node inside the first. A missing link can be `nil`.
 type Node = «ref object»
   n: int
   link: Node
@@ -39,7 +39,7 @@ let p = «Node(n: 1)»
 let empty = p.link == «nil»
 ? Declare a reference to an integer. | ref can qualify a non-object type as well.
 var q: «ref int»
-? Allocate the integer through q. | new initializes the reference variable. Empty brackets dereference the resulting reference.
+? Allocate the integer through q. | Before `new(q)`, there is no integer to write. After `new(q)`, `q` points to an integer initialized to zero. `q[] = 4` changes that integer; replacing `q` would redirect the reference instead.
 «new(q)»
 q[] = 4
 ! 3 | null | Nim spells its empty reference literal nil.
@@ -52,11 +52,11 @@ q[] = 4
     case k: Kind
     of number: n: int
     of letter: c: char
-? Select the integer branch and initialize n. | A variant constructor supplies the tag and the matching payload together.
+? Select the integer branch and initialize n. | The field `k` chooses which other field exists. With `k: number`, this value has an `n` containing `4`. Supplying `c` instead would contradict the selected branch.
 let a = Value(«k: number, n: 4»)
 ? Construct the other branch with lowercase b. | Only the field belonging to the selected tag is present.
 let b = Value(«k: letter, c: 'b'»)
-? Select on the tag k of a. | A case statement on the tag selects which payload can be accessed.
+? Select on the tag k of a. | The `case` in the type defines the alternatives. The `case` here inspects a particular value. Since `a.k` is `number`, only `a.n` is read and the program prints `4`.
 «case a.k»
 of number: echo a.n
 of letter: echo a.c
@@ -72,11 +72,11 @@ type Flag = object
 type A = ref object «of RootObj»
 ? Derive reference type B from A. | The child uses the parent's type name after of.
 type B = «ref object of A»
-? Define a base method on A with the base pragma. | method is the dynamic dispatch declaration keyword. The pragma follows the return type.
+? Define a base method on A with the base pragma. | `method` lets the runtime object choose the implementation. The `base` pragma marks the first implementation in this family. An ordinary overloaded `proc` would choose by the argument's static type instead.
 method val(x: A): int «{.base.}» = 0
 ? Override val with a B parameter. | Keep the method name and return type. Narrow the dispatch parameter type.
 «method val(x: B): int» = 1
-? Test whether the object referenced by a is a B. | In expression position of checks the dynamic object type.
+? Test whether the object referenced by a is a B. | The declaration gives `a` the static type `A`, but `B()` constructs a `B`. Thus `a of B` is true and `a.val()` selects the method returning `1`. The type test `a is B` would check the static type.
 let a: A = B()
 let ok = a «of» B
 
@@ -86,11 +86,11 @@ var n = 4
 var p: «ptr int»
 ? Take the address of n with prefix syntax. | addr takes the address of a location. The location here outlives the uses of p.
 p = «addr n»
-? Assign 5 through p. | Dereference with empty brackets on the left of the assignment.
+? Assign 5 through p. | `p` holds the address of `n`. Empty brackets mean “the value at that address.” Writing `p[] = 5` changes `n` from `4` to `5` without changing the address in `p`.
 «p[]» = 5
 ? Copy the integer reached through p. | The same empty brackets on the right read the target.
 let v = «p[]»
-? Point to the array, dereference it and select slot 1. | The first brackets dereference; the second pair index the resulting array.
+? Point to the array, dereference it and select slot 1. | Read `q[][1]` from left to right. `q[]` gives the whole array `[2, 4]`. The next `[1]` selects the second integer, `4`. The pointer points to the array as a whole.
 var a = [2, 4]
 let q: ptr array[2, int] = addr a
 let b = «q[][1]»

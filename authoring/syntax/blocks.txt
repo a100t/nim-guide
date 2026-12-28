@@ -1,4 +1,5 @@
 @@ 2 | Grouped constants
+> The two indented lines belong to the same `const` section. Nim evaluates them in order, so when it reaches `b = a + 1`, `a` already stands for `2`. The pair is `(2, 3)` before the program starts.
 Declare a and b in a single const section. Set a to 2 and b to a plus 1.
 const
   a = 2
@@ -7,6 +8,7 @@ const
 doAssert (a, b) == (2, 3)
 
 @@ 11 | Block expression
+> The expression after `=` is the whole block. Its first line binds `t` locally. Its last line produces `3 * 3`, so `x` is `9`. Moving that multiplication outside the block would put it beyond the scope of `t`.
 Bind x to a block expression. Inside, bind t to 3 with let and return t times t as the last expression.
 let x = block:
   let t = 3
@@ -15,6 +17,7 @@ let x = block:
 doAssert x == 9
 
 @@ 13 | Branch expression
+> Start with `n = 2`. Both `n < 0` and `n == 0` are false, so the final arm supplies `1`. The three arms line up because they are alternatives for a single value assigned to `sign`.
 Set n to 2 using let. Bind sign to a multiline if expression with one-line arms: below zero gives -1, equal to zero gives 0, otherwise 1.
 let n = 2
 let sign =
@@ -25,6 +28,7 @@ let sign =
 doAssert sign == 1
 
 @@ 14 | Case labels
+> The comma means “either of these two labels.” Since `n` is `3`, the first arm supplies `7`. Try `n = 2` to distinguish this list from `1..3`: only the range would also match `2`.
 Bind n to 3. Bind x to a case on n. Use one arm for 1 and 3 returning 7, and a fallback returning 0. Use let twice.
 let n = 3
 let x = case n
@@ -34,6 +38,7 @@ let x = case n
 doAssert x == 7
 
 @@ 15 | Two nested loops
+> The inner loop starts over each time `i` changes. When `i` is `1`, `j` takes just `0`. Then it takes `0, 1`, then `0, 1, 2`. The increment runs `1 + 2 + 3` times. An inclusive upper bound would add one extra pass each time.
 Start n at 0. For i in 1 through 3 and j in 0 up to but excluding i, increment n with command syntax. Use compact ranges.
 var n = 0
 for i in 1..3:
@@ -43,6 +48,7 @@ for i in 1..3:
 doAssert n == 6
 
 @@ 17 | Labeled exit
+> Only `1` and `2` reach the addition. On `3`, `break outer` jumps past the entire named block. Here the loop is the block's last statement, so a plain `break` would give the same total. Add a statement after the loop inside the block to see the difference.
 Start n at 0. In a block named outer loop i over 1..4. Leave outer at i equal to 3 with an inline if. Otherwise add i to n.
 var n = 0
 block outer:
@@ -53,6 +59,7 @@ block outer:
 doAssert n == 3
 
 @@ 16 | Mutable pairs
+> The first binding is the index and the second is a writable element. At index zero the loop adds zero to `3`. At index one it adds one to `3`. The two slots now hold `3` and `4`.
 Make xs a mutable sequence of 3, 3. Traverse with mpairs, binding i and x. Add i to x in place.
 var xs = @[3, 3]
 for i, x in xs.mpairs:
@@ -61,6 +68,7 @@ for i, x in xs.mpairs:
 doAssert xs == @[3, 4]
 
 @@ 25 | Grouped signature
+> The first colon applies to both parameters. The second declares the result. On `plus(2, 4)` the final expression evaluates to `6`; adding `return` in front of it would produce the same result here.
 Define func plus with integer parameters x and y sharing a type and an int result. Return x plus y as an indented expression.
 func plus(x, y: int): int =
   x + y
@@ -68,6 +76,7 @@ func plus(x, y: int): int =
 doAssert plus(2, 4) == 6
 
 @@ 27 | Writable result
+> Follow the assignment through the call. `x` refers to `n`, and the result returns that location. The left side of `slot(n) = 9` therefore names `n` itself. Returning plain `int` would give a value with no location to assign through.
 Declare proc slot accepting x as a writable int and returning that same writable slot. Put x alone on the second line.
 proc slot(x: var int): var int =
   x
@@ -77,6 +86,7 @@ slot(n) = 9
 doAssert n == 9
 
 @@ 26 | Named tuple result
+> The return type gives the implicit variable `result` two fields. For `7`, integer division contributes `3` and the remainder contributes `1`. By the end both fields are filled, so no separate tuple construction is needed.
 Define func split with integer n and a tuple result with integer fields q and r. Assign both result fields using div and mod with divisor 2.
 func split(n: int): tuple[q, r: int] =
   result.q = n div 2
@@ -85,6 +95,7 @@ func split(n: int): tuple[q, r: int] =
 doAssert split(7) == (3, 1)
 
 @@ 30 | Iterator body
+> Each `yield` runs the consumer's loop body once. With `x = 3` the running total goes from `0` to `3` and then `6`. Yielding `x * 2` once would give the same sum but only one iteration.
 Write iterator twice with integer x, yielding int. Yield x on two separate lines.
 iterator twice(x: int): int =
   yield x
@@ -95,6 +106,7 @@ for x in twice(3): n += x
 doAssert n == 6
 
 @@ 32 | Object fields
+> In the declaration, `x, y: int` gives both fields a type. In the constructor, `x: 4` and `y: 5` give those fields values. Selecting them through `p` produces the two operands of `4 + 5`.
 Declare P as a value object with integer fields x and y sharing a type. Construct p using let with x equal to 4 and y equal to 5.
 type P = object
   x, y: int
@@ -103,6 +115,7 @@ let p = P(x: 4, y: 5)
 doAssert p.x + p.y == 9
 
 @@ 34 | Variant object
+> The tag `ok` decides whether the object contains an `n`. The true constructor supplies `n: 3`; the false form is simply `R(ok: false)`. In the check, `and` tests the tag before evaluating the field access.
 Declare R with a boolean discriminator ok. Use an inline arm for true with field n of type int. Use discard for false.
 type R = object
   case ok: bool
@@ -113,6 +126,7 @@ let r = R(ok: true, n: 3)
 doAssert r.ok and r.n == 3
 
 @@ 33 | Recursive reference
+> The inner constructor creates a node holding `3` whose link defaults to `nil`. The outer constructor creates a node holding `2` and points its link to the first node. `p.link.n` follows one link before reading the integer.
 Declare Node as a managed reference object with field n of type int and field link pointing to another Node.
 type Node = ref object
   n: int
@@ -122,6 +136,7 @@ let p = Node(n: 2, link: Node(n: 3))
 doAssert p.link.n == 3
 
 @@ 37 | Generic identity
+> Substitute the type of each argument for `T`. With `1` both the parameter and result are `int`. With `"x"` both are `string`. The two calls can choose different types because each call infers its own `T`.
 Define func id with one type parameter T. Accept x of type T and return x as an indented expression of the same type.
 func id[T](x: T): T =
   x
@@ -130,6 +145,7 @@ doAssert id(1) == 1
 doAssert id("x") == "x"
 
 @@ 38 | Generic object
+> In `Box[T]`, `T` is the type of the field `v`. In `Box[int](v: 4)`, the brackets fix that type and the parentheses construct the object. Reading `b.v` gives an ordinary integer.
 Declare Box parameterized by T, with a single value field named v of type T. Use let to bind b to a Box of int containing 4.
 type Box[T] = object
   v: T
@@ -138,6 +154,7 @@ let b = Box[int](v: 4)
 doAssert b.v == 4
 
 @@ 42 | Conditional instantiation
+> For `"abc"`, the compiler keeps the string branch and counts three bytes. For `1'i16`, it keeps `sizeof(T)` and reports two bytes. The second specialization never needs a length operation for integers.
 Define func size with type T, parameter x of type T and result int. Use one-line when and else arms: strings use x.len, the rest use sizeof(T).
 func size[T](x: T): int =
   when T is string: x.len
@@ -147,6 +164,7 @@ doAssert size("abc") == 3
 doAssert size(1'i16) == 2
 
 @@ 44 | Nested procedure
+> `make(7)` builds a procedure and stores it in `result`. That inner procedure remembers the parameter `x` after `make` returns. Calling `f()` later reads `7` from the captured environment.
 Define proc make taking x of type int and returning a zero-argument proc of int. Assign an anonymous proc to result, then put x on its own line.
 proc make(x: int): proc(): int =
   result = proc(): int =
@@ -156,6 +174,7 @@ let f = make(7)
 doAssert f() == 7
 
 @@ 48 | Indexed read
+> The expression `v[1]` passes two arguments to the custom operator: `v` and `1`. Inside the body, `v.a` is already an array, so its brackets use ordinary array indexing and select `3`. Calling `v[i]` there would recurse.
 Declare V with a field a of type array of two ints. Define func [] with v of type V and i of type int, separated by a semicolon. Return the element as an int.
 type V = object
   a: array[2, int]
@@ -166,6 +185,7 @@ let v = V(a: [2, 3])
 doAssert v[1] == 3
 
 @@ 50 | Block template
+> The indented `inc n` at the call site becomes the `body` inside the generated block. It occurs once, so `n` goes from zero to one. The block limits the scope of local declarations, not writes to an outer variable.
 Define template run accepting an untyped body. Expand it once under an indented block.
 template run(body: untyped) =
   block:
@@ -177,6 +197,7 @@ run:
 doAssert n == 1
 
 @@ 49 | Evaluate once
+> Substitute `tick()` for `x`. The expansion first binds `t` to `1`, then adds `t + t`. Directly expanding `x + x` would call `tick()` twice, producing `1 + 2`. The checks distinguish both the sum and the number of calls.
 Define template twice accepting x of type int and returning int. In a block expression bind t to x once with let and return t plus t.
 template twice(x: int): int =
   block:
@@ -191,6 +212,7 @@ doAssert twice(tick()) == 2
 doAssert calls == 1
 
 @@ 68 | Sequence projection
+> `it` takes the values `1`, `2` and `3` in order. The expression squares each one. `mapIt` builds `ys` from those results, so the original sequence can still be read as `@[1, 2, 3]`.
 Import sequtils from std. Bind xs to a sequence of 1, 2, 3. Bind ys to a dot call on xs using mapIt to square each item. Use let twice.
 import std/sequtils
 let xs = @[1, 2, 3]
@@ -199,6 +221,7 @@ let ys = xs.mapIt(it * it)
 doAssert ys == @[1, 4, 9]
 
 @@ 74 | Table slot
+> The first lookup for `'x'` misses, so `mgetOrPut` inserts a zero and returns a writable slot. The addition changes that slot to `2`. Repeat the line and the existing value becomes `4` because the fallback only applies on a miss.
 Import tables from std. Initialize mutable t mapping char to int. Add 2 through the slot for character x with mgetOrPut and fallback 0.
 import std/tables
 var t = initTable[char, int]()
@@ -207,6 +230,7 @@ t.mgetOrPut('x', 0) += 2
 doAssert t['x'] == 2
 
 @@ 79 | Option branches
+> The two branches must agree on the result type. `some(x)` infers `Option[int]` from `x`; `none(int)` spells the type explicitly because it carries no value. The strict `>` makes zero take the empty branch.
 Import options from std. Define func pos taking integer x and returning an optional int. Use one inline if expression to wrap positive x or return absence.
 import std/options
 func pos(x: int): Option[int] =
