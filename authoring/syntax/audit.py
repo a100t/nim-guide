@@ -3,6 +3,7 @@ from base64 import b64decode
 import os
 import sys
 import blocks
+import pairs
 import json
 import shutil
 import subprocess
@@ -53,7 +54,19 @@ def check_book(sheets):
     sets = mixed(sheets)
     constructs = mix+1+len(sets)
     units = blocks.blocks()
-    assert pages == len(doc.get_toc()) == constructs+2+len(units)*2
+    contrasts = pairs.read_pairs()
+    first_pair = constructs+2+len(units)*2
+    assert pages == len(doc.get_toc()) == first_pair+2*len(contrasts)+1
+    for i,pair in enumerate(contrasts):
+        prompt = doc[first_pair+i]
+        answer = doc[first_pair+i+len(contrasts)]
+        assert answer.number in {link['page'] for link in prompt.get_links()}
+        assert {prompt.number,start+pair.sheet-1} <= {link['page'] for link in answer.get_links()}
+        assert prompt.get_text().count(GAP) == 2
+        for side in range(2):
+            assert compact(pair.listing(side)) in compact(prompt.get_text()),pair.title
+            assert compact(pair.listing(side,False)) in compact(answer.get_text()),pair.title
+        assert compact(pair.reason.replace('`','')) in compact(answer.get_text()),pair.title
     for b in units:
         work = doc[constructs+b.number]
         answer = doc[constructs+len(units)+b.number]
@@ -160,6 +173,11 @@ def check_site(sheets):
         with ZipFile(ROOT/ZIP) as archive:
             bank = json.loads(archive.read('cards.json'))
         keys.extend(b.code for b in blocks.blocks())
+        contrasts = pairs.read_pairs()
+        keys.extend(value for pair in contrasts for value in pair.values)
+        assert page.locator('.duo .practice pre').all_text_contents()==[p.listing(i) for p in contrasts for i in range(2)]
+        assert page.locator('.duo mark').all_text_contents()==[x for p in contrasts for x in p.choices]
+        assert page.locator('.duo .rule').all_text_contents()==[p.reason.replace('`','') for p in contrasts]
         assert len({c['id'] for c in bank}) == len(keys)
         assert [c['key'] for c in bank] == keys
         keys = [line for key in keys for line in key.splitlines()]
@@ -172,7 +190,7 @@ def check_site(sheets):
         assert not bad, bad
         for width in [320,360,390,820,1280]:
             page.set_viewport_size({'width':width,'height':800})
-            for mode in ('map','drills','s68','line68','result68','gap68','mix1','b01','fix1'):
+            for mode in ('map','drills','s68','line68','result68','gap68','mix1','b01','p13','fix1'):
                 page.goto(site.as_uri()+'#'+mode)
                 assert page.evaluate('document.documentElement.scrollWidth')==width,(mode,width)
         repair = page.locator('#fix1')
@@ -246,6 +264,17 @@ def check_site(sheets):
         assert form.locator('.complete').is_visible()
         form.locator('input[type=text]').nth(1).fill('a = 2')
         assert not form.locator('.complete').is_visible()
+        page.locator('nav a[href="#drills"]').click()
+        page.locator('#drills a[href="#pairs"]').click()
+        page.locator('a[href="#p01"]').first.click()
+        duo = page.locator('#p01')
+        duo.locator('.blind input').check()
+        assert not duo.locator('.solution').is_visible()
+        duo.locator('.blind input').uncheck()
+        duo.locator('.solution label').click()
+        assert duo.locator('.rule').is_visible()
+        duo.locator('button').click()
+        assert not duo.locator('.rule').is_visible()
         with page.expect_download() as downloaded:
             page.locator('nav a[download]').click()
         assert downloaded.value.path().read_bytes()==(ROOT/ZIP).read_bytes()
@@ -326,7 +355,10 @@ def check_recall():
         exam = run('exam 5 109','wrong\n'*5)
         assert 'Score: 0/5' in exam and exam.count('Answer: ')==5
         assert 'Answer:' not in exam.split('Score:')[0] and 'Retry >' not in exam
-        print('Native recall: retries, carry and',len(blocks.blocks()),'checked blocks passed')
+        out = run('pair 2 16',':context\n:show\n:show\n')
+        assert 'other spelling' in out and 'Score: 0/2' in out
+        assert 'pair:01.A' in run('status') and 'pair:01.B' in run('status')
+        print('Native recall: retries, carry, pairs and',len(blocks.blocks()),'checked blocks passed')
 
 
 if __name__ == '__main__':

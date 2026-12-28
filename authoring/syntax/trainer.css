@@ -42,6 +42,7 @@ main:has(.round:target) .sheet{display:none}
 .round:has(.blind input:checked) .unblind{display:block}
 .construction input[type=text]{white-space:pre}.construction .complete{color:var(--sea);font-weight:700}
 .construction:has(input[type=text]:invalid) .complete{display:none}
+.duo mark{background:var(--gold);color:var(--ink);border-radius:.2rem;font-weight:bold}
 .modes{background:#e3ebef;border-radius:.75rem;padding:.25rem;margin-top:1rem}
 .modes a{flex:1;display:block;text-align:center;padding:.6rem .2rem;font-size:.96rem;font-weight:710;border-radius:.55rem}
 .sheet:not(:has(.route:target)) .to-answer,.show-gap:target~.modes .to-gap,.show-line:target~.modes .to-line,.show-result:target~.modes .to-result{color:var(--gold);background:var(--ink)}

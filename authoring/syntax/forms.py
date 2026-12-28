@@ -11,7 +11,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-EDITION = 'nim-v22'
+EDITION = 'nim-v23'
 VERSION = '2.4.2'
 GAP = '___'
 
@@ -182,6 +182,8 @@ def check_results(sheets):
             flags.append(f'--gcc.path:{Path(shutil.which("gcc")).parent}')
         subprocess.run(['nim','c','-r',*flags,'library.nim'], cwd=folder, check=True, timeout=240)
     print(sum(len(s.forms) for s in library), 'library assertions passed;',len(probe_sheets(sheets)),'syntax sheets executed')
+    import pairs
+    pairs.verify(pairs.read_pairs(),[f for f in flags if not f.startswith('--nimcache:')],ROOT/'.checks')
 
 
 if __name__ == '__main__':

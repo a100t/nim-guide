@@ -28,6 +28,7 @@ def landing(sheets, layout):
         out.append(f'| {s.n:02}–{group[-1].n:02} | {page(layout["forms"]+s.n-1,s.group)} |')
     out += ['', '## Drill index', '',
             ' · '.join(page(layout[k],label) for k,label in [('drills','All topics'),('gaps','Gaps'),('lines','Lines'),('results','Results'),('repairs','Repairs'),('mixed','Mixed recall'),('blocks','Blocks')]), '',
+            '- **'+page(layout['pairs'],'Pairs')+':** change one spelling, predict both results and check the explanation. Try `recall pair 8` or fill the two blanks in `pairs/work/p01.nim` and run `nim c -r pairs/work/p01.nim`.',
             '- **Gaps:** supply the missing tokens. **Lines:** type the complete target line, omitting leading indentation. Use the frame for a hint.',
             '- **'+page(layout['blocks'],'Blocks')+':** write whole constructs using two spaces per indentation level. Try `recall block 3` or replace the error marker in `blocks/work/b01.nim` and run `nim c -r blocks/work/b01.nim`.',
             '- **Shuffle:** compile `nim c recall.nim` inside the extracted ZIP. On Windows, run `.\\recall.exe all 10`, then `.\\recall.exe review`. On other platforms use `./recall`. Use `:show` to mark a miss, `:context` for earlier bindings and `:quit` to finish. Only missed card IDs are saved locally. '+page(layout['shuffle'],'All commands'),

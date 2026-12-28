@@ -11,3 +11,4 @@ Adds 60 checked library calls on characters, strings, parsing, configuration, se
 48 mixed rounds and an exam mode. Delay feedback until the end, then recall only the missed spellings.
 Separate Syntax and Drills indexes. Each syntax topic has one link. Pick a practice mode in Drills.
 Clearer explanations beneath the code, with intermediate values, equivalent spellings and one-token contrasts.
+Predict both sides of 32 syntax pairs. Every pair changes one part of an expression or declaration and checks both results.

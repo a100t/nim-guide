@@ -1,0 +1,246 @@
+@@ 16 | Index or first component?
+let ts = [(4, 7), (9, 2)]
+var xs: seq[int]
+for «a, b¦(a, b)» in ts: xs.add a
+=> xs
+== @[0, 1] | @[4, 9]
+Without parentheses the two names request `pairs(ts)`. The first `a` is the index `0` and `b` is the entire tuple `(4, 7)`. Parentheses make one pattern, so the first `a` is now `4`. The second pass follows the same rule.
+
+@@ 22 | Where does the slice stop?
+let xs = @[4, 7, 9, 2]
+let part = xs[1 «..¦..<» ^1]
+=> part
+== @[7, 9, 2] | @[7, 9]
+Resolve `^1` before deciding what the range includes. It denotes index `3`. Both slices start at `1`, but `..` includes position `3` and `..<` stops just before it. Only the last element changes.
+
+@@ 17 | Skip or leave?
+var total = 0
+for x in [2, 0, 7]:
+  if x == 0: «continue¦break»
+  total += x
+=> total
+== 9 | 2
+Both versions add `2` before reaching zero. `continue` requests another item, so `7` also contributes. `break` leaves the loop immediately. The difference is whether execution ever reaches the next iteration.
+
+@@ 15 | A range of length zero?
+var visits = 0
+for i in 2 «..¦..<» 2: inc visits
+=> visits
+== 1 | 0
+An inclusive range visits its starting point even when it is also the end. The half-open range requires the current value to be strictly below the end. With two equal bounds, that condition fails before the first iteration.
+
+@@ 7 | Rounding below zero
+import std/math
+let n = «-7 div 3¦floorDiv(-7, 3)»
+=> n
+== -2 | -3
+The exact quotient lies between `-3` and `-2`. Integer `div` discards the fraction toward zero. `floorDiv` takes the lower integer. Positive inputs alone would miss this distinction.
+
+@@ 82 | Which remainder?
+import std/math
+let n = «-7 mod 3¦floorMod(-7, 3)»
+=> n
+== -1 | 2
+Check by rebuilding the dividend. Truncating division gives `(-2 * 3) - 1 = -7`; floor division gives `(-3 * 3) + 2 = -7`. The remainder changes to compensate for the different quotient.
+
+@@ 8 | Where does not stop?
+let a = false
+let b = false
+=> «not a and b¦not (a and b)»
+== false | true
+In A, `not` acts on `a` first. That leaves `true and false`. In B, the parentheses make `a and b` one operand, so `not` flips the entire false result to true.
+
+@@ 90 | Which operand is doubled?
+func twice(x: int): int = x * 2
+let a = 8
+let b = 3
+=> «a - b.twice¦(a - b).twice»
+== 2 | 10
+The receiver is the expression immediately to the left of the dot. A passes `b`, giving `8 - 6`. B passes the parenthesized difference, giving `twice(5)`. The routine itself is identical.
+
+@@ 109 | Capacity or length?
+var xs = «newSeqOfCap¦newSeq»[int](3)
+xs.add 7
+=> xs
+== @[7] | @[0, 0, 0, 7]
+The capacity constructor creates room for three integers but no elements. The length constructor creates three actual zeros. Both calls to `add` append at the old length: index `0` in A and `3` in B.
+
+@@ 110 | Which element fills the hole?
+var xs = @[4, 7, 9, 2]
+xs.«delete¦del»(1)
+=> xs
+== @[4, 9, 2] | @[4, 2, 9]
+Both calls remove `7`. `delete` shifts `9` and `2` left in order. `del` puts the old last item `2` directly in the open slot. Checking only the length would miss the different order.
+
+@@ 112 | Value or alias?
+type Cell = «object¦ref object»
+  n: int
+let a = Cell(n: 2)
+var b = a
+inc b.n
+=> (a.n, b.n)
+== (2, 3) | (3, 3)
+With `object`, assignment copies the integer field. With `ref object`, assignment copies the reference and both names lead to the same field. The `let` on `a` prevents rebinding it; it does not freeze a referenced object.
+
+@@ 26 | Which value leaves the procedure?
+func f(n: int): int =
+  result = 4
+  if n < 0: «return¦return n»
+  result = n + 1
+=> f(-2)
+== 4 | -2
+The first assignment has already set `result` to `4`. A bare `return` keeps it. `return n` supplies a replacement, `-2`. Both forms leave before the addition on the last line.
+
+@@ 50 | Is the argument evaluated twice?
+var n = 0
+proc tick(): int =
+  inc n
+  n
+«proc¦template» twice(x: int): int = x + x
+let y = twice(tick())
+=> (y, n)
+== (2, 1) | (3, 2)
+A procedure receives the result of one call, so both reads of `x` see `1`. A template substitutes the expression in both positions. Two calls advance the counter to `2` and the addition combines `1` and `2`.
+
+@@ 119 | Expression or evaluated value?
+let s = «astToStr¦$»(1 + 2)
+=> s
+== "1 + 2" | "3"
+`astToStr` sees the addition as a syntax tree. The returned text still contains the plus sign. The dollar operator receives the value of the expression instead: add first, then turn `3` into text.
+
+@@ 19 | A comma changes the type
+let t = «(7)¦(7,)»
+=> t is int
+== true | false
+Parentheses alone group the expression `7`. A comma produces a one-element tuple. `t is int` checks the whole type, so in B only `t[0]` has the integer type.
+
+@@ 88 | Strict or inclusive subset?
+let a = {'a', 'b'}
+let b = {'b', 'a'}
+=> a «<¦<=» b
+== false | true
+Reordering a set literal does not change its members. The two sets are equal, so every member of `a` is in `b`. The strict comparison additionally needs at least one member that belongs only to `b`.
+
+@@ 61 | Two spaces between letters
+import std/strutils
+let s = "a  b"
+let xs = s.«split(' ')¦splitWhitespace()»
+=> xs.len
+== 3 | 2
+Two literal spaces mean two cuts. The first spelling therefore keeps the empty field between them. The second sees one run of whitespace and returns just the words `a` and `b`.
+
+@@ 62 | First or last delimiter?
+import std/strutils
+let s = "a:b:c"
+let i = s.«find¦rfind»(':')
+=> s.substr(i + 1)
+== "b:c" | "c"
+The two colons have byte indices `1` and `3`. Adding one skips the selected colon. A starts the substring at byte `2`, while B starts at byte `4`.
+
+@@ 64 | Match a prefix or the whole string?
+import std/strscans
+var n: int
+let ok = scanf("42x", «"$i"¦"$i$."», n)
+=> ok
+== true | false
+Both patterns can consume the leading digits. A finishes immediately. In B the final `$.` still has to match the end of input, but the letter `x` remains. Check the boolean before using the capture.
+
+@@ 66 | Bytes or code points?
+import std/unicode
+let s = "aλb"
+=> s.«len¦runeLen»
+== 4 | 3
+The outer letters cost one byte each and lambda costs two. `len` counts all four bytes. `runeLen` counts the three decoded code points. Neither operation measures screen width.
+
+@@ 68 | Copy or edit the source?
+import std/sequtils
+var xs = @[2, 3]
+«discard xs.mapIt(it * 2)¦xs.applyIt(it * 2)»
+=> xs
+== @[2, 3] | @[4, 6]
+`mapIt` returns a second sequence containing the doubled elements. A discards it, leaving the original alone. `applyIt` assigns each computed value to its source slot. Both calculations double the numbers; only B changes `xs`.
+
+@@ 70 | Descending or reversed?
+import std/algorithm
+let xs = @[3, 1, 2]
+let ys = xs.«sorted(Descending)¦reversed()»
+=> ys
+== @[3, 2, 1] | @[2, 1, 3]
+Descending order compares values, so the maximum comes first. Reversal reads the original positions backward, so the last item comes first. An already ascending input would give the same result for both calls.
+
+@@ 71 | Either end of a duplicate run
+import std/algorithm
+let xs = [1, 3, 3, 7]
+=> xs.«lowerBound¦upperBound»(3)
+== 1 | 3
+The first position at least `3` is index `1`. The first position strictly greater than `3` is index `3`. The distance between the two boundaries counts the two matching elements.
+
+@@ 103 | Same order, different grouping
+import std/sequtils
+let xs = @[8, 3, 1]
+=> xs.«foldl¦foldr»(a - b)
+== 4 | 6
+The left fold first computes `8 - 3`, then subtracts `1` from `5`. The right fold computes `3 - 1` first and subtracts that `2` from `8`. No element has changed position.
+
+@@ 74 | Does a missing key appear?
+import std/tables
+var t = initTable[string, int]()
+discard t.«getOrDefault¦mgetOrPut»("x", 5)
+=> t.len
+== 0 | 1
+Both expressions can supply `5`, which is why observing the returned value alone would miss the effect. A reads a fallback. B creates a slot and initializes it with `5`, so the length changes.
+
+@@ 76 | Membership before or after insertion
+import std/sets
+var s = initHashSet[int]()
+let had = s.«contains¦containsOrIncl»(4)
+=> (had, s.len)
+== (false, 0) | (false, 1)
+Both calls report that `4` was absent. Only `containsOrIncl` inserts the missing value. The first component describes the past; the second describes the set after the call.
+
+@@ 77 | Which end is consumed?
+import std/deques
+var q = [3, 1, 7].toDeque
+let x = q.«popFirst¦popLast»()
+=> (x, q.peekFirst)
+== (3, 1) | (7, 3)
+The initial front is `3` and the back is `7`. Removing the front exposes `1` as the next item. Removing the back leaves the old front untouched. In both cases two items remain.
+
+@@ 78 | Does the new minimum stay?
+import std/heapqueue
+var h = [2, 5, 4].toHeapQueue
+let x = h.«pushpop¦replace»(0)
+=> (x, h[0])
+== (0, 2) | (2, 0)
+In A, the incoming `0` participates in selecting the minimum and is immediately returned. In B, `2` leaves first and then `0` enters. The tuple records the returned value followed by the new minimum.
+
+@@ 79 | Present zero or missing value?
+import std/options
+let a = «some(0)¦none(int)»
+=> a.get(7)
+== 0 | 7
+The fallback is selected by absence. `some(0)` carries an integer, so the zero survives. `none(int)` carries no payload and the same call supplies `7` instead.
+
+@@ 98 | Reuse a matching character?
+import std/strutils
+let s = "aaa"
+let n = s.count("aa", overlapping = «false¦true»)
+=> n
+== 1 | 2
+The first match uses positions `0` and `1`. With no overlap, the search resumes at `2`, leaving just one character. With overlap it can start again at `1`, finding a second match through `2`.
+
+@@ 123 | One pass or two?
+import std/strutils
+let s = "ab"
+let t = s.«multiReplace(("a", "b"), ("b", "c"))¦replace("a", "b").replace("b", "c")»
+=> t
+== "bc" | "cc"
+In A, each original character contributes to the result once. In B, the first pass makes `"bb"`. That becomes the input to the second pass, which changes both letters to `c`.
+
+@@ 128 | Shift or rotate?
+import std/bitops
+let x = 0x81'u8
+let y = «x shl 1¦x.rotateLeftBits(1)»
+=> y
+== 2'u8 | 3'u8
+The original byte is `10000001`. A shift discards the leftmost one and gives `00000010`. A rotation brings the discarded bit around to the right, giving `00000011`.

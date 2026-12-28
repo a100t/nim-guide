@@ -1,12 +1,12 @@
 # Nim 2.4.2 · Syntax & standard library
 
-**[Download the offline trainer](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v22.html)** · [628-page PDF](nim-v22.pdf) · [Nim practice kit](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v22-examples.zip) · [Typst](nim-v22.typ)
+**[Download the offline trainer](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v23.html)** · [693-page PDF](nim-v23.pdf) · [Nim practice kit](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v23-examples.zip) · [Typst](nim-v23.typ)
 
-**v22** · Clearer explanations beneath the code, with intermediate values, equivalent spellings and one-token contrasts.
+**v23** · Predict both sides of 32 syntax pairs. Every pair changes one part of an expression or declaration and checks both results.
 
 Open the downloaded HTML or `index.html` locally. **Syntax** opens the reference. **Drills** lets you choose a mode and then a topic. **Next** keeps that mode. No JavaScript or network connection is required.
 
-[Syntax index](nim-v22.pdf#page=2) · [Drill index](nim-v22.pdf#page=145) · [Imports](nim-v22.pdf#page=320) · [Symbols](nim-v22.pdf#page=289) · [A–Z](nim-v22.pdf#page=298)
+[Syntax index](nim-v23.pdf#page=2) · [Drill index](nim-v23.pdf#page=145) · [Imports](nim-v23.pdf#page=320) · [Symbols](nim-v23.pdf#page=289) · [A–Z](nim-v23.pdf#page=298)
 
 ```nim
 import std/sequtils
@@ -17,42 +17,43 @@ xs.keepItIf(it > 1)
 doAssert xs == zs
 ```
 
-`filterIt` returns a new sequence. `keepItIf` changes the receiver. [Compare the spellings](nim-v22.pdf#page=80) · [Predict their results](nim-v22.pdf#page=331)
+`filterIt` returns a new sequence. `keepItIf` changes the receiver. [Compare the spellings](nim-v23.pdf#page=80) · [Predict their results](nim-v23.pdf#page=331)
 
 ## Syntax index
 
 | Sheets | Topic |
 | --- | --- |
-| 01–06 | [Declarations & literals](nim-v22.pdf#page=13) |
-| 07–12 | [Expressions & calls](nim-v22.pdf#page=19) |
-| 13–18 | [Control flow](nim-v22.pdf#page=25) |
-| 19–24 | [Built-in types](nim-v22.pdf#page=31) |
-| 25–30 | [Routine syntax](nim-v22.pdf#page=37) |
-| 31–36 | [Objects & indirection](nim-v22.pdf#page=43) |
-| 37–42 | [Generic syntax](nim-v22.pdf#page=49) |
-| 43–48 | [Callables & operators](nim-v22.pdf#page=55) |
-| 49–54 | [Templates & macros](nim-v22.pdf#page=61) |
-| 55–60 | [Imports & pragmas](nim-v22.pdf#page=67) |
-| 61–66 | [Text & conversion](nim-v22.pdf#page=73) |
-| 67–72 | [Sequences & ordering](nim-v22.pdf#page=79) |
-| 73–78 | [Tables, sets & queues](nim-v22.pdf#page=85) |
-| 79–84 | [Options, JSON & utilities](nim-v22.pdf#page=91) |
-| 85–90 | [Literal & expression details](nim-v22.pdf#page=97) |
-| 91–96 | [Type-directed syntax](nim-v22.pdf#page=103) |
-| 97–102 | [Text operations](nim-v22.pdf#page=109) |
-| 103–108 | [Collection expressions](nim-v22.pdf#page=115) |
-| 109–114 | [Values & expression boundaries](nim-v22.pdf#page=121) |
-| 115–120 | [Implicit forms & expansion](nim-v22.pdf#page=127) |
-| 121–126 | [Character & parser forms](nim-v22.pdf#page=133) |
-| 127–132 | [Bit, type & sequence forms](nim-v22.pdf#page=139) |
+| 01–06 | [Declarations & literals](nim-v23.pdf#page=13) |
+| 07–12 | [Expressions & calls](nim-v23.pdf#page=19) |
+| 13–18 | [Control flow](nim-v23.pdf#page=25) |
+| 19–24 | [Built-in types](nim-v23.pdf#page=31) |
+| 25–30 | [Routine syntax](nim-v23.pdf#page=37) |
+| 31–36 | [Objects & indirection](nim-v23.pdf#page=43) |
+| 37–42 | [Generic syntax](nim-v23.pdf#page=49) |
+| 43–48 | [Callables & operators](nim-v23.pdf#page=55) |
+| 49–54 | [Templates & macros](nim-v23.pdf#page=61) |
+| 55–60 | [Imports & pragmas](nim-v23.pdf#page=67) |
+| 61–66 | [Text & conversion](nim-v23.pdf#page=73) |
+| 67–72 | [Sequences & ordering](nim-v23.pdf#page=79) |
+| 73–78 | [Tables, sets & queues](nim-v23.pdf#page=85) |
+| 79–84 | [Options, JSON & utilities](nim-v23.pdf#page=91) |
+| 85–90 | [Literal & expression details](nim-v23.pdf#page=97) |
+| 91–96 | [Type-directed syntax](nim-v23.pdf#page=103) |
+| 97–102 | [Text operations](nim-v23.pdf#page=109) |
+| 103–108 | [Collection expressions](nim-v23.pdf#page=115) |
+| 109–114 | [Values & expression boundaries](nim-v23.pdf#page=121) |
+| 115–120 | [Implicit forms & expansion](nim-v23.pdf#page=127) |
+| 121–126 | [Character & parser forms](nim-v23.pdf#page=133) |
+| 127–132 | [Bit, type & sequence forms](nim-v23.pdf#page=139) |
 
 ## Drill index
 
-[All topics](nim-v22.pdf#page=145) · [Gaps](nim-v22.pdf#page=157) · [Lines](nim-v22.pdf#page=372) · [Results](nim-v22.pdf#page=324) · [Repairs](nim-v22.pdf#page=504) · [Mixed recall](nim-v22.pdf#page=530) · [Blocks](nim-v22.pdf#page=579)
+[All topics](nim-v23.pdf#page=145) · [Gaps](nim-v23.pdf#page=157) · [Lines](nim-v23.pdf#page=372) · [Results](nim-v23.pdf#page=324) · [Repairs](nim-v23.pdf#page=504) · [Mixed recall](nim-v23.pdf#page=530) · [Blocks](nim-v23.pdf#page=579)
 
+- **[Pairs](nim-v23.pdf#page=628):** change one spelling, predict both results and check the explanation. Try `recall pair 8` or fill the two blanks in `pairs/work/p01.nim` and run `nim c -r pairs/work/p01.nim`.
 - **Gaps:** supply the missing tokens. **Lines:** type the complete target line, omitting leading indentation. Use the frame for a hint.
-- **[Blocks](nim-v22.pdf#page=579):** write whole constructs using two spaces per indentation level. Try `recall block 3` or replace the error marker in `blocks/work/b01.nim` and run `nim c -r blocks/work/b01.nim`.
-- **Shuffle:** compile `nim c recall.nim` inside the extracted ZIP. On Windows, run `.\recall.exe all 10`, then `.\recall.exe review`. On other platforms use `./recall`. Use `:show` to mark a miss, `:context` for earlier bindings and `:quit` to finish. Only missed card IDs are saved locally. [All commands](nim-v22.pdf#page=628)
+- **[Blocks](nim-v23.pdf#page=579):** write whole constructs using two spaces per indentation level. Try `recall block 3` or replace the error marker in `blocks/work/b01.nim` and run `nim c -r blocks/work/b01.nim`.
+- **Shuffle:** compile `nim c recall.nim` inside the extracted ZIP. On Windows, run `.\recall.exe all 10`, then `.\recall.exe review`. On other platforms use `./recall`. Use `:show` to mark a miss, `:context` for earlier bindings and `:quit` to finish. Only missed card IDs are saved locally. [All commands](nim-v23.pdf#page=693)
 - **Retry:** the trainer points to the first differing character before showing the answer. A correct retry stays in review until the next first-try success. `recall status` lists pending cards. Use `recall carry PATH` to merge IDs from a previous progress file.
 - **Results:** fill in the right-hand side of each library assertion. The bindings on a sheet carry forward.
 - **Repairs:** correct each rejected line before revealing the rule. The kit’s `repair.md` links each prompt to a full `.nim` file and its corrected version.
@@ -64,6 +65,7 @@ doAssert xs == zs
 
 ## Editions
 
+- [v23](nim-v23.pdf) · [HTML](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v23.html) · [ZIP](nim-v23-examples.zip) · Predict both sides of 32 syntax pairs. Every pair changes one part of an expression or declaration and checks both results.
 - [v22](nim-v22.pdf) · [HTML](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v22.html) · [ZIP](nim-v22-examples.zip) · Clearer explanations beneath the code, with intermediate values, equivalent spellings and one-token contrasts.
 - [v21](nim-v21.pdf) · [HTML](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v21.html) · [ZIP](nim-v21-examples.zip) · Separate Syntax and Drills indexes. Each syntax topic has one link. Pick a practice mode in Drills.
 - [v20](nim-v20.pdf) · [HTML](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v20.html) · [ZIP](nim-v20-examples.zip) · 48 mixed rounds and an exam mode. Delay feedback until the end, then recall only the missed spellings.
