@@ -221,14 +221,30 @@ def check_recall():
         missed = progress.read_text().splitlines()[1:]
         assert set(missed)=={f'gap:01.{i}' for i in range(1,6)}
         for mode,n in [('fix',1),('mix',1),('result',68),('line',37)]:
-            first = run(f'{mode} 1 {n}',':context\nwrong answer\n')
+            first = run(f'{mode} 1 {n}',':context\nwrong answer\n:show\n')
             ids = [x for x in progress.read_text().splitlines()[1:] if x.startswith(mode+':')]
             assert len(ids)==1 and bank[ids[0]]['sheet']==n
             card = bank[ids[0]]
             assert card['context'] in first and 'Answer: '+card['key'] in first
             assert 'Score: 1/1  Review: 5' in run(f'review 1 {n}' if n!=1 else f'{mode} 1 {n}',card['key']+'\n')
         assert 'wrong answer' not in progress.read_text()
-        print('Native recall: shuffle, limits, context, quit, reveal, persistence and correction passed')
+        key = bank['fix:01.2']['key']
+        typo = run('fix 1 1',key[:-1]+'\n'+key+'\n')
+        assert 'Correct prefix' in typo and 'Corrected' in typo and 'Score: 0/1' in typo
+        assert 'fix:01.2' in run('status')
+        assert 'Extra text' in run('fix 1 1',key+'!\n:show\n')
+        assert 'First difference at character 2' in run('fix 1 1',key[0]+'!\n:quit\n')
+        assert 'Score: 1/1' in run('fix 1 1',key+'\n')
+        old = folder/'old.txt'
+        old.write_text('Nim syntax practice / nim-v15\nfix:01.2\ngap:01.1\nunknown\n',encoding='utf8')
+        assert 'Added: 1  Unknown: 1' in run('carry old.txt')
+        assert 'Added: 0' in run('carry old.txt')
+        assert 'unknown' not in run('status')
+        old.write_text('invalid',encoding='utf8')
+        before = progress.read_bytes()
+        run('carry old.txt',status=2)
+        assert before==progress.read_bytes()
+        print('Native recall: shuffle, context, retries, persistence and carry passed')
 
 
 if __name__ == '__main__':

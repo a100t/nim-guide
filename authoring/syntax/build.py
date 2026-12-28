@@ -143,7 +143,9 @@ def kit(sheets):
     readme[2:2] = ['## Shuffled recall', '',
         'Run `nim c recall.nim` beside `cards.json`. Try `./recall gap 10` or `.\\recall.exe gap 10` on Windows.',
         'Modes: `all`, `gap`, `line`, `result`, `fix`, `mix`, `review`. Add a count and optionally a sheet number.',
-        '`:context` shows earlier forms. `:show` scores a miss; `:quit` stops before scoring that prompt.',
+        '`:context` shows earlier forms. `:show` scores a miss; `:quit` stops. A first attempt always counts.',
+        'A typo gets one retry with the first differing position. Only a correct first attempt clears a saved miss.',
+        'Use `./recall status` to see IDs. `./recall carry nim-v15-missed.txt` merges matching IDs from a previous kit.',
         f'Wrong and revealed card IDs go in `{EDITION}-missed.txt` beside the executable. Correct recall removes them.',
         'Use `./recall review` to revisit them. No typed answers are saved.', '', '## Single sheets', '']
     repair_list = ['# Correct the marked form', '',
@@ -317,7 +319,8 @@ def html(sheets):
         out.append(f'<div class="topic"><strong>{s.n:02} · {escape(s.title)}</strong><code>{escape(s.imports)}</code>{practice_link(s)}</div>')
     out.append('''</div><div class="topic" id="shuffle"><h2>Shuffle and revisit misses</h2>
 <p>Extract the ZIP. Run <code>nim c recall.nim</code> in its root. The questions are built into your local executable.</p>
-<pre>./recall all 10\n./recall line 5 37\n./recall review</pre>
+<pre>./recall all 10\n./recall line 5 37\n./recall status\n./recall review</pre>
+<p>A typo gets a position hint and one retry. A card stays in review until you recall it on the first try. To bring earlier misses forward, run <code>./recall carry nim-v15-missed.txt</code> with the path to your old file.</p>
 <p>On Windows use <code>.\\recall.exe</code>. Enter <code>:context</code> for earlier declarations, <code>:show</code> to reveal and mark a miss, or <code>:quit</code> to finish. Only missed card IDs are saved, beside the executable.</p></div>''')
     out.append(round_html('fix','Repair a rejected line',fixes,'Rewrite each line without leading indentation.'))
     out.append(round_html('mix','Mixed recall',list(mixes.values()),'Fill each blank independently.',list(mixes)))
@@ -510,7 +513,9 @@ def book(sheets):
         ('./recall all 10','Draw ten prompts without replacement. Compare the exact spelling, ignoring outer spaces.'),
         ('./recall line 5 37','Write five full lines from sheet 37. Other modes: gap, result, fix and mix.'),
         (':context','Show earlier declarations from this sheet. Return to the same question.'),
-        (':show','Reveal the answer and record a miss. Use :quit to stop before scoring the current prompt.'),
+        (':show','Reveal the answer and record a miss. For a typo, use the first differing character to retry once. The first attempt determines your score.'),
+        ('./recall status','See pending card IDs. Use :quit to stop a session.'),
+        ('./recall carry nim-v15-missed.txt','Merge matching IDs from an earlier progress file. Give its full path if it lives in another directory.'),
         ('./recall review','Revisit misses. A correct answer removes the card from the saved list. Only card IDs are stored beside the executable.')]:
         out.append(f'#listing({q(command)})\n#text({q(help_text)})\n')
     tag(mix,'Mixed recall',True)

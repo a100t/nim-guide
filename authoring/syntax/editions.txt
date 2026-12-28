@@ -4,3 +4,4 @@ Adds 60 forms for literals, ordinal types, assignment, operator declarations, ge
 Adds 60 checked library expressions: text, cursor parsing, streams, sequences, sets, table references, options and arithmetic.
 Mix 120 forms in 24 five-question rounds. Each round contrasts spellings from different sheets and links directly to the originals.
 Shuffled practice in Nim. Pick a mode and sheet, keep a local list of misses, and clear them by recalling the answers later.
+Retry a miss at the first differing character. Inspect the review queue or import missed IDs from an earlier kit.
