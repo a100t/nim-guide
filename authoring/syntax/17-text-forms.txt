@@ -1,0 +1,124 @@
+Text operations
+@@ Case and comparison | toLowerAscii · toUpperAscii · capitalizeAscii · cmpIgnoreCase · cmpIgnoreStyle
+> import std/strutils
+? Lowercase all ASCII letters of s with a dot call. | The conversion returns a string and leaves the original binding untouched.
+let s = "aBc"
+let a = s.«toLowerAscii»
+= a | "abc"
+? Uppercase all ASCII letters of s. | The uppercase conversion is also a value-producing call.
+let b = s.«toUpperAscii»
+= b | "ABC"
+? Uppercase just the initial ASCII letter. | The B was already uppercase. The suffix is preserved rather than lowercased.
+let c = s.«capitalizeAscii»
+= c | "ABc"
+? Compare s with abc ignoring ASCII case. | A comparison function returns zero for a match, rather than true.
+let d = s.«cmpIgnoreCase("abc")»
+= d | 0
+? Compare s with a_bc ignoring ASCII case and underscores. | cmpIgnoreStyle is a string comparison. It need not follow the compiler's initial-letter rule for identifiers.
+let e = s.«cmpIgnoreStyle("a_bc")»
+= e | 0
+! 4 | cmpIgnoreCase('a') | The other operand must also be a string.
+
+@@ Text boundaries | removePrefix · endsWith · strip leading · splitLines · count
+> import std/strutils
+? Remove one matching leading x followed by a colon. | removePrefix takes a writable string. Only the leading occurrence is removed.
+var s = "x:x:a"
+s.«removePrefix("x:")»
+= s | "x:a"
+? Check the final two bytes for a colon followed by a. | endsWith returns a boolean and performs no edit.
+let ok = s.«endsWith(":a")»
+= ok | true
+? Turn off trailing trimming while keeping the default leading trim. | The argument controls whether whitespace is stripped from the right.
+let left = " a ".strip(«trailing = false»)
+= left | "a "
+? Split a string containing both CRLF and LF into lines. | The final terminator leaves an empty suffix. The CRLF pair is a single separator.
+let rows = "a\r\nb\n".«splitLines()»
+= rows | @["a", "b", ""]
+? Count overlapping copies of aa with a named argument. | Starting positions zero and one both count when overlapping matches are enabled.
+let n = "aaa".count("aa", «overlapping = true»)
+= n | 2
+! 1 | removePrefix(1) | The prefix here is a string, not a count to remove.
+
+@@ Parse at a cursor | skipWhitespace · parseIdent · skip · parseUntil · parseWhile
+> import std/parseutils
+? Count the initial spaces using skipWhitespace. | These parsers report consumed lengths. Keep a separate cursor for the absolute offset.
+let s = "  x1=abc,42"
+var i = «skipWhitespace(s)»
+= i | 2
+? Read an identifier into key at offset i and advance by its length. | The second argument is writable. A leading letter and following digit form one identifier.
+var key: string
+i += «parseIdent(s, key, i)»
+= (key, i) | ("x1", 4)
+? Consume exactly the string equals at the current cursor. | skip returns the matched byte count or zero. It does not scan forward for a later occurrence.
+i += «skip(s, "=", i)»
+= i | 5
+? Copy up to the comma into val. Use a char delimiter. | The count stops before the comma. Inspect s at the new offset to check that the separator is there.
+var val: string
+i += «parseUntil(s, val, ',', i)»
+= (val, s[i]) | ("abc", ',')
+? Advance past the comma and consume decimal characters into digits. | The set argument constrains each consumed char. The destination is still a string.
+inc i
+var digits: string
+i += «parseWhile(s, digits, {'0'..'9'}, i)»
+= (digits, i) | ("42", 11)
+! 2 | parseIdent(s, "", i) | A string literal cannot receive the result through a var parameter.
+
+@@ Conversion widths | intToStr · toBin · parseBinInt · toOct · formatFloat
+> import std/strutils
+? Render 7 with at least three decimal digits. | intToStr takes the value first and the minimum number of digits second.
+let decimal = «intToStr(7, 3)»
+= decimal | "007"
+? Render 5 using four binary digits. | toBin returns characters without a 0b prefix.
+let binary = «toBin(5, 4)»
+= binary | "0101"
+? Parse the binary string back to an int in dot form. | The function name selects base two.
+let n = binary.«parseBinInt»
+= n | 5
+? Render 9 using three octal digits. | The second argument controls output width, not the numerical base.
+let octal = «toOct(9, 3)»
+= octal | "011"
+? Use decimal float formatting with two fractional digits. | The format mode precedes precision. Decimal output keeps the requested trailing zero.
+let f = formatFloat(1.5, «ffDecimal, 2»)
+= f | "1.50"
+
+@@ URI components | encodeUrl · decodeUrl · encodeQuery · decodeQuery · parseUri
+> import std/uri
+? Encode a space as percent-20 by turning plus substitution off. | The input plus is literal data, so it is itself percent encoded.
+let s = encodeUrl("a b+", «usePlus = false»)
+= s | "a%20b%2B"
+? Recover the original string with decodeUrl. | Decode the escaped component before comparing it with plain text.
+let plain = s.«decodeUrl»
+= plain | "a b+"
+? Build a query string from one pair, using default space encoding. | The input is a sequence or array of two-element tuples. The key and value are encoded separately.
+let q = «encodeQuery([("x", "a b")])»
+= q | "x=a+b"
+? Iterate over decoded pairs from q. | Two iterator bindings capture the key and the decoded value, in that order.
+var text = ""
+for k, v in «decodeQuery(q)»:
+  text = k & ":" & v
+= text | "x:a b"
+? Parse the relative reference into its components. | Neither the query nor the anchor includes its leading separator.
+let u = «parseUri("/a?x=1#b")»
+= (u.path, u.query, u.anchor) | ("/a", "x=1", "b")
+
+@@ String stream calls | newStringStream · readChar · getPosition · readLine · setPosition
+> import std/streams
+? Construct a stream from the string with two lines. | A new string stream begins at byte position zero.
+let s = «newStringStream("ab\ncd")»
+= s.getPosition() | 0
+? Consume exactly one character with a dot call. | readChar advances the cursor. It returns a char rather than a one-character string.
+let a = s.«readChar()»
+= a | 'a'
+? Query the cursor without consuming input. | getPosition reports the offset of the next byte.
+let pos = s.«getPosition()»
+= pos | 1
+? Read the rest of the current line into text and capture the success flag. | This overload removes the line ending and writes through its argument.
+var text: string
+let ok = s.«readLine(text)»
+= (ok, text) | (true, "b")
+? Rewind to offset zero before reading all remaining bytes. | setPosition changes the cursor. readAll then consumes the complete initial string.
+s.«setPosition(0)»
+let rest = s.readAll()
+s.close()
+= rest | "ab\ncd"
+! 4 | readLine("") | The destination must be writable. The string literal is immutable.

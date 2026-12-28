@@ -1,0 +1,122 @@
+Collection expressions
+@@ Repetition and folds | repeat · cycle · foldr · foldl seed · concat
+> import std/sequtils
+? Repeat the integer 3 four times. | repeat takes an element, then a count. A sequence is returned here because the element is an int.
+let a = «repeat(3, 4)»
+= a | @[3, 3, 3, 3]
+? Repeat the whole sequence twice without adding a nesting level. | cycle duplicates the input elements in order. Repeating the sequence as one element would give nested sequences.
+let xs = @[1, 2]
+let b = xs.«cycle(2)»
+= b | @[1, 2, 1, 2]
+? Flatten the two copies of xs with one concat call. | The sequence arguments are separate. A single caller-supplied list is not needed here.
+let c = «concat(xs, xs)»
+= c | b
+? Fold subtraction from the left without a seed. | The first pair is evaluated first: (8 minus 3) minus 1.
+let ns = @[8, 3, 1]
+let l = ns.«foldl(a - b)»
+= l | 4
+? Fold the same subtraction from the right. | Now the right-hand pair is evaluated first: 8 minus (3 minus 1).
+let r = ns.«foldr(a - b)»
+= r | 6
+
+@@ In-place ordering | isSorted · rotateLeft · fill · swap · cmp descending
+> import std/algorithm
+? Test whether xs is already in ascending order. | isSorted observes the ordering without rearranging the elements.
+var xs = @[1, 2, 3, 4]
+let ok = xs.«isSorted()»
+= ok | true
+? Rotate the sequence left by one position. | rotateLeft changes the order in the existing sequence. The first item moves to the back.
+xs.«rotateLeft(1)»
+= xs | @[2, 3, 4, 1]
+? Exchange the first and last slots using end-relative indexing. | Both operands of swap must be writable locations.
+«swap(xs[0], xs[^1])»
+= xs | @[1, 3, 4, 2]
+? Reverse the usual comparator by exchanging the operands of cmp. | sort calls the comparator repeatedly. Reversing its inputs orders the larger values first.
+func desc(a, b: int): int = «cmp(b, a)»
+xs.sort(desc)
+= xs | @[4, 3, 2, 1]
+? Fill the whole sequence with zero. | fill overwrites the current slots and keeps the original length.
+xs.«fill(0)»
+= xs | @[0, 0, 0, 0]
+! 3 | swap(xs[0], 0) | Both sides of swap must be assignable.
+
+@@ Ordered membership | toOrderedSet · contains · excl · ordered set · toSeq
+> import std/[sets, sequtils]
+? Make an insertion-ordered set from the repeated integers. | A repeated item keeps its first position. toSeq exposes the order as an ordinary sequence.
+var s = [2, 1, 2].«toOrderedSet»
+= toSeq(s.items) | @[2, 1]
+? Check membership of 1 using method syntax. | contains accepts the element itself. Infix membership puts that operand first.
+let ok = s.«contains(1)»
+= ok | true
+? Include the existing value 2. | Adding a value already present does not move it to the end.
+s.«incl(2)»
+= toSeq(s.items) | @[2, 1]
+? Remove the value 2 from the ordered set. | Excluding a member deletes its position in the iteration order.
+s.«excl(2)»
+= toSeq(s.items) | @[1]
+? Reinsert 2 after the deletion. | A fresh insertion now places it after 1.
+s.«incl(2)»
+= toSeq(s.items) | @[1, 2]
+! 2 | contains("1") | The sequence used to construct this ordered set contained integers.
+
+@@ Table references | newTable · TableRef · table assignment · getOrDefault · bucket append
+> import std/tables
+? Make an initially empty table reference from string to int. | newTable returns a reference. The let binding fixes the handle while its target remains writable.
+let t = «newTable[string, int]()»
+= t.len | 0
+? Insert 1 under the string key a. | A subscript on a table reference supports ordinary assignment.
+«t["a"] = 1»
+= t["a"] | 1
+? Increment the count through the second handle. | The alias refers to the same table. A lookup through t observes the update.
+let other = t
+«inc other["a"]»
+= t["a"] | 2
+? Create a value table with sequence buckets. | The nested brackets belong to the bucket type. initTable returns a value rather than a TableRef.
+var bins = «initTable[char, seq[int]]()»
+= bins.len | 0
+? Insert an empty sequence if needed and append 7 to the returned slot. | mgetOrPut returns a writable expression, so add mutates the bucket in the table itself.
+bins.«mgetOrPut('x', @[]).add 7»
+= bins['x'] | @[7]
+! 5 | getOrDefault('x', @[]).add 7 | An ordinary lookup does not give add a writable sequence slot.
+
+@@ Nested options | option · Option.filter · flatten · isNone · map callback
+> import std/options
+? Wrap a nil reference using the nil-aware constructor. | option on a nil reference produces an empty option. A non-nil reference would be wrapped as present.
+var p: ref int
+let a = «option(p)»
+= a.isNone | true
+? Wrap the reference after allocating its integer. | Allocating storage makes the reference present even though the stored integer starts at zero.
+new(p)
+let b = «option(p)»
+= b.isSome | true
+? Filter the present value using the predicate pos. | A false predicate turns the present zero into an absent option.
+func pos(x: int): bool = x > 0
+let c = some(0).«filter(pos)»
+= c | none(int)
+? Map an option-returning callback over an existing option. | map adds its own outer layer even when the callback already returns an option.
+func wrap(x: int): Option[int] = some(x)
+let d = some(2).«map(wrap)»
+= d | some(some(2))
+? Remove one level from d. | flatten consumes a nested option. The inner result here is still present.
+let e = d.«flatten()»
+= e | some(2)
+! 5 | get().get() | Extracting twice produces an int. The following equality expects an option.
+
+@@ Integer and float reductions | sum · prod · gcd · lcm · power
+> import std/math
+? Sum the integer elements with a dot call. | sum reduces the input to a single value of the element type here.
+let xs = [2, 3, 4]
+let total = xs.«sum»
+= total | 9
+? Multiply the same elements together. | prod is the multiplicative counterpart of sum.
+let product = xs.«prod»
+= product | 24
+? Find the greatest common divisor of 12 and 18. | The routine takes two integer operands.
+let d = «gcd(12, 18)»
+= d | 6
+? Find the least common multiple of the same integers. | The result is the smallest positive common multiple for these positive inputs.
+let m = «lcm(12, 18)»
+= m | 36
+? Raise 2 to the fifth power with the binary integer operator. | Between two operands the caret supplied by math computes a power. Prefix caret in an index has a different role.
+let n = «2 ^ 5»
+= n | 32
