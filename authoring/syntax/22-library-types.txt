@@ -1,0 +1,121 @@
+Bit, type & sequence forms
+@@ Individual bits | setBit · clearBit · flipBit · testBit · countSetBits
+> import std/bitops
+? Set bit three of the unsigned byte x. | Bit indices start at zero at the least significant end. Position three has value eight.
+var x = 0'u8
+x.«setBit(3)»
+= x | 8'u8
+? Ask whether position three is set. | testBit returns a boolean and leaves the byte unchanged.
+let yes = x.«testBit(3)»
+= yes | true
+? Toggle position zero. | An unset bit becomes set. The bit at position three stays set.
+x.«flipBit(0)»
+= x | 9'u8
+? Count the one bits. | countSetBits counts positions, irrespective of the lengths of the runs between them.
+let n = x.«countSetBits»
+= n | 2
+? Clear position three. | Clearing a bit forces it to zero. A second clear would leave the same value.
+x.«clearBit(3)»
+= x | 1'u8
+! 1 | setBit("3") | A bit position is an integer index. Quoting the digit creates a string.
+
+@@ Whole-word bits | countLeadingZeroBits · countTrailingZeroBits · parityBits · rotateLeftBits · rotateRightBits
+> import std/bitops
+? Count the leading zeros of x. | The unsigned eight-bit suffix matters. In a wider type the same value has more leading zeros.
+let x = 0b0010_1000'u8
+let a = x.«countLeadingZeroBits»
+= a | 2
+? Count the trailing zeros of x. | The least significant one occurs at index three.
+let b = x.«countTrailingZeroBits»
+= b | 3
+? Obtain the parity bit of x. | An even population of one bits produces zero. An odd population produces one.
+let p = x.«parityBits»
+= p | 0
+? Rotate the byte 10000001 left one place. | The old top bit reappears at the bottom. A left shift would discard it.
+let y = 0x81'u8.«rotateLeftBits(1)»
+= y | 3'u8
+? Undo that rotation by rotating one place to the right. | Rotation preserves the unsigned width and the number of set bits.
+let z = y.«rotateRightBits(1)»
+= z | 0x81'u8
+
+@@ Type traits | name · arity · genericHead · distinctBase · type trait
+> import std/typetraits
+? Obtain the string spelling of the int type. | name accepts a type descriptor. No integer value is needed.
+const a = «name(int)»
+= a | "int"
+? Count the generic parameters of a sequence of float. | arity observes type parameters. It has nothing to do with the number of elements stored.
+const b = «arity(seq[float])»
+= b | 1
+? Count the generic parameters of an array of three bytes. | The index type and the element type occupy distinct positions.
+const c = «arity(array[3, byte])»
+= c | 2
+? Recover the generic constructor from Box[int]. | genericHead extracts the user-defined type constructor. Apply a new type argument to specialize it again.
+type Box[T] = object
+  v: T
+type Head = «genericHead(Box[int])»
+let box = Head[string](v: "a")
+= box.v | "a"
+? Obtain the type underlying the distinct type Meter. | distinctBase operates on the type descriptor. The resulting Plain accepts ordinary integer values.
+type Meter = distinct int
+type Plain = «distinctBase(Meter)»
+let raw: Plain = 3
+= raw | 3
+
+@@ Sparse enums | enumLen · symbolRank · symbolName · holey enum · enumutils
+> import std/[enumutils, typetraits]
+? Count the declared members of E with enumLen. | The highest ordinal is ten, but only three names are declared.
+type E = enum ea = 2, eb = 5, ec = 10
+const n = «enumLen(E)»
+= n | 3
+? Get the declared ordinal of eb. | ord preserves the explicit integer code.
+const ordinal = «ord(eb)»
+= ordinal | 5
+? Get the zero-based declaration position of eb. | symbolRank closes the gaps for indexing a dense collection.
+const rank = «symbolRank(eb)»
+= rank | 1
+? Recover the identifier spelling of ec. | symbolName reports the declared name rather than an ordinal.
+const s = «symbolName(ec)»
+= s | "ec"
+? Traverse the named members of E using the explicit items iterator. | The sparse enum iterator visits only declared members. Intermediate ordinal values are skipped.
+var codes: seq[int]
+for e in «items(E)»: codes.add ord(e)
+= codes | @[2, 5, 10]
+
+@@ Sequence groups | distribute · spread · concat groups · toSeq countdown · mapIt length
+> import std/sequtils
+? Collect a countdown from 5 through 1. | The descending iterator still yields both endpoints.
+let xs = «toSeq(countdown(5, 1))»
+= xs | @[5, 4, 3, 2, 1]
+? Divide xs into two ordered groups with distribute. | The first argument after the receiver specifies the group count. The first group receives the extra element.
+let groups = xs.«distribute(2)»
+= groups | @[@[5, 4, 3], @[2, 1]]
+? Project each group to its length with mapIt. | Here it denotes an inner sequence, so its length is the number of integers in one group.
+let sizes = groups.«mapIt(it.len)»
+= sizes | @[3, 2]
+? Select the first inner element of every group with mapIt. | Both groups are nonempty for these five elements and two groups.
+let heads = groups.«mapIt(it[0])»
+= heads | @[5, 2]
+? Concatenate the two groups in reverse group order. | The elements within each group retain their own order.
+let swapped = «concat(groups[1], groups[0])»
+= swapped | @[2, 1, 5, 4, 3]
+
+@@ Order and membership | toHashSet · union · difference · symmetricDifference · disjoint
+> import std/sets
+? Form the union of two hash sets using plus. | Conversion deduplicates each input. The union contains every distinct member from either set.
+let a = [1, 2, 3].toHashSet
+let b = [3, 4].toHashSet
+let u = «a + b»
+= u.len | 4
+? Intersect a and b with the named procedure. | The intersection contains only the member common to both operands.
+let shared = «intersection(a, b)»
+= shared | [3].toHashSet
+? Remove the elements of b from a with the named procedure. | Difference is directional: only the left side supplies candidate values.
+let left = «difference(a, b)»
+= left | [1, 2].toHashSet
+? Compute the symmetric difference in one named call. | Keep values present in exactly one operand. The shared value three drops out.
+let either = «symmetricDifference(a, b)»
+= either | [1, 2, 4].toHashSet
+? Test whether the left-only set and b have no common element. | disjoint returns bool directly. The two sets need not be the same size.
+let apart = «disjoint(left, b)»
+= apart | true
+! 1 | a + 4 | The other operand of a hash-set union must itself be a set.

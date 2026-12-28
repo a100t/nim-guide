@@ -7,3 +7,4 @@ Shuffled practice in Nim. Pick a mode and sheet, keep a local list of misses, an
 Retry a miss at the first differing character. Inspect the review queue or import missed IDs from an earlier kit.
 Write 24 complete Nim constructs with indentation. Each exercise has a runnable check and a separate answer.
 Adds 60 forms for mutation, control flow, implicit iterators, overloads, references and metaprogramming. Each new sheet runs its own assertions.
+Adds 60 checked library calls on characters, strings, parsing, configuration, sets of bits, enums, type traits and sequence groups.
