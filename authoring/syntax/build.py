@@ -148,6 +148,7 @@ def kit(sheets):
         'Run `nim c recall.nim` beside `cards.json`. Try `./recall gap 10` or `.\\recall.exe gap 10` on Windows.',
         'Modes: `all`, `gap`, `line`, `result`, `fix`, `mix`, `block`, `review`. Add a count and optionally a sheet number.',
         'Use `./recall block 3` for multiline practice. Keep two spaces per indentation level.',
+        'Use `./recall exam 20` for 20 mixed blanks with one attempt each. Feedback follows the score. `:show` skips a prompt for review.',
         'Or replace the error marker in `blocks/work/b01.nim` and run `nim c -r blocks/work/b01.nim`. A passing run is silent.',
         '`:context` shows earlier forms. `:show` scores a miss; `:quit` stops. A first attempt always counts.',
         'A typo gets one retry with the first differing position. Only a correct first attempt clears a saved miss.',
@@ -247,6 +248,7 @@ def round_html(prefix, heading, groups, instruction, names=None):
         target = f'{prefix}{i}'
         title = names[i-1] if names else heading
         parts.append(f'<form class="round {prefix}" id="{target}" autocomplete="off"><small>{escape(title)}  /  {i:02}</small><h3>{escape(instruction)}</h3>')
+        parts.append('<label class="blind"><input type="checkbox"> Hide feedback until I finish</label>')
         for j,c in enumerate(group,1):
             key = f'{target}-{j}'
             parts.append(f'<section class="practice"><b>{j} · {c.ref}</b>{code(c.task)}<p>{escape(c.prompt)}</p>')
@@ -254,6 +256,7 @@ def round_html(prefix, heading, groups, instruction, names=None):
             answer = code(c.task.replace(GAP,c.key) if prefix=='mix' else c.key) + f'<p>{escape(c.note)}</p>' + link(f's{c.sheet}',f'Form {c.ref} →')
             parts.append(reveal(key,'solution','Answer and rule',answer)+'</section>')
         next_link = link(f'{prefix}{i+1}','Next round →') if i<len(groups) else link('map','Finish')
+        parts.append('<p class="unblind">Uncheck “Hide feedback” above to see your results.</p>')
         parts.append('<footer>'+link(prefix,'Rounds')+'<button type="reset">Reset round</button>'+next_link+'</footer></form>')
     return '\n'.join(parts)
 
@@ -343,7 +346,8 @@ def html(sheets):
         out.append(f'<div class="topic"><strong>{s.n:02} · {escape(s.title)}</strong><code>{escape(s.imports)}</code>{practice_link(s)}</div>')
     out.append('''</div><div class="topic" id="shuffle"><h2>Shuffle and revisit misses</h2>
 <p>Extract the ZIP. Run <code>nim c recall.nim</code> in its root. The questions are built into your local executable.</p>
-<pre>./recall all 10\n./recall line 5 37\n./recall status\n./recall review</pre>
+<pre>./recall all 10\n./recall line 5 37\n./recall block 3\n./recall exam 20\n./recall status\n./recall review</pre>
+<p><code>exam</code> gives you a shuffled set of mixed blanks. Corrections appear after the score. Use <code>:show</code> to skip a question for review.</p>
 <p>A typo gets a position hint and one retry. A card stays in review until you recall it on the first try. To bring earlier misses forward, run <code>./recall carry nim-v15-missed.txt</code> with the path to your old file.</p>
 <p>On Windows use <code>.\\recall.exe</code>. Enter <code>:context</code> for earlier declarations, <code>:show</code> to reveal and mark a miss, or <code>:quit</code> to finish. Only missed card IDs are saved, beside the executable.</p></div>''')
     out.append(round_html('fix','Repair a rejected line',fixes,'Rewrite each line without leading indentation.'))
@@ -534,7 +538,7 @@ def book(sheets):
             tag(first,'All rounds',True)
             end()
     rounds(fix,'Repair a rejected line',fixes,'Each line below fails in its original sheet. Rewrite it to match the prompt, then follow the check link.')
-    rounds(mix,'Mixed recall',list(mixes.values()),'Fill each blank independently. Check the five answers after writing all five.',list(mixes))
+    rounds(mix,'Mixed recall',list(mixes.values()),'Fill each blank independently. Write all five answers before checking. For a shuffled test, run ./recall exam 20.',list(mixes))
     begin('Write from memory','Complete constructs')
     out.append('#text("Two spaces per level. Each answer has an executable check. Write your version before following the answer link.")')
     for b in units:
@@ -569,6 +573,7 @@ def book(sheets):
         ('./recall all 10','Draw ten prompts without replacement. Compare the exact spelling, ignoring outer spaces.'),
         ('./recall line 5 37','Write five full lines from sheet 37. Other modes: gap, result, fix and mix.'),
         ('./recall block 3','Write three complete constructs. Keep leading spaces. A retry identifies the line and character.'),
+        ('./recall exam 20','Try 20 mixed blanks with no hints or retries. Type :show to skip a prompt. Check corrections after the score and use review to retry misses.'),
         (':context','Show earlier declarations from this sheet. Return to the same question.'),
         (':show','Reveal the answer and record a miss. For a typo, use the first differing character to retry once. The first attempt determines your score.'),
         ('./recall status','See pending card IDs. Use :quit to stop a session.'),

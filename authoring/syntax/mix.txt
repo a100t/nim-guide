@@ -165,3 +165,171 @@ Final five
 91.4 Add one and two after converting both to Step.
 106.5 Get or create the bucket at character x and append 7 as a command.
 83.5 Read the difference between finish and t in milliseconds.
+
+Storage and order
+109.1 Reserve eight integer positions without creating elements.
+110.2 Delete the slot at i and preserve the relative order of the rest.
+111.3 Reserve six bytes but leave the string empty.
+112.4 Reset a to its default in place.
+113.5 Select on ok as a boolean case expression.
+
+Copies and branches
+110.1 Find 2 in xs with a dot call.
+111.2 Store a lowercase a at the first position of s.
+112.3 Exchange a with c in one call.
+113.4 Open a local block expression as the argument.
+114.5 Schedule a cleanup for the end of this block.
+
+Initial states
+111.1 Allocate two writable string positions immediately.
+112.2 Move the contents of b into c explicitly.
+113.3 Bind t to y and produce t plus one in a parenthesized statement list.
+114.4 Handle E and bind the exception as e.
+115.5 Copy the handle h itself into alias.
+
+Values and locations
+112.1 Declare a mutable b initialized from a.
+113.2 Choose two if ok and five otherwise as the argument.
+114.3 Rethrow the current exception.
+115.4 Read the complete value behind h.
+116.5 Traverse d implicitly with both i and x.
+
+First and last
+113.1 Choose 3 or 4 based on ok and group the whole conditional.
+114.2 Permit E to escape the routine.
+115.3 Set the Cell behind h to a new value with n equal to 3.
+116.4 Bind x by traversing d implicitly.
+117.5 Supply the two-element array literal containing 4 and 6.
+
+Type-directed calls
+114.1 Inherit the exception type from CatchableError.
+115.2 Allocate h with command syntax.
+116.3 Name the implicit two-variable iterator.
+117.4 Invoke slots on a with function syntax.
+118.5 Exchange the two fields of p with tuple assignment.
+
+Fields and names
+115.1 Declare a managed reference to Cell.
+116.2 Name the iterator for a single loop variable.
+117.3 Invoke slots on a without parentheses using a dot.
+118.4 Write 4 into the first field of p by index.
+119.5 Give the array a length computed by width on a.
+
+Declarations and inputs
+116.1 Declare fields a and b with a shared integer type.
+117.2 Make both the input V and yielded int writable. Include the closing parenthesis.
+118.3 Set field b of p to seven.
+119.4 Require a compile-time string named s.
+120.5 Expand twice on one call to tick.
+
+Introduced identifiers
+117.1 Specify a fixed two-element integer array type.
+118.2 Supply a tuple containing x and its successor computed with addition.
+119.3 Capture the syntax of the expression 2 plus 3 using the built-in routine.
+120.4 Declare the no-argument proc tick returning int. Include equals.
+109.5 Clear xs by setting its length to zero.
+
+Object and operator syntax
+118.1 Name the two integer fields a and b in a tuple type.
+119.2 Pass the unresolved name alpha into spelling.
+120.3 Declare a mutable t initialized to 5.
+109.4 Pop the final item by a parameterless dot call with parentheses.
+110.5 Pop the last value with ordinary call syntax on xs.
+
+Expression kinds
+119.1 Accept x before type checking and return string. Include the closing parenthesis.
+120.2 Generate a fresh let symbol whose base name is t.
+109.3 Append 4 and 5 using one array argument.
+110.4 Remove index i by filling the hole from the end.
+111.5 Replace the middle slot of abc in t with the string XY using an inclusive slice.
+
+Declaration to value
+120.1 Import the standard module that provides quotation and AST operations.
+109.2 Resize the sequence to two elements.
+110.3 Insert 2 at position i.
+111.4 Append s to t with dot-command syntax.
+112.5 Produce the default value of a sequence of integers.
+
+Text and tokens
+121.1 Test for an ASCII letter with a parameterless dot expression.
+122.2 Pad xy on its right with dots to width four.
+123.3 Replace just the complete word cat with x.
+124.4 Consume octal digits into n from x178 at offset one, naming the offset.
+125.5 Overwrite key ab of c with the string q.
+
+Fill and extract
+122.1 Pad xy on its left with dots to width four.
+123.2 Chain the substitutions a to b and b to c.
+124.3 Parse the binary prefix of 1012 into n.
+125.4 Pick a table mode ignoring underscores and case.
+126.5 Remove only key k from section s.
+
+Shape and width
+123.1 Simultaneously replace a with b and b with c via two tuples.
+124.2 Give the parser an explicit two-byte maximum.
+125.3 Select case-insensitive string keys while keeping underscores significant.
+126.4 Set key k of section s to the string 5.
+127.5 Clear bit three in place.
+
+Text to bits
+124.1 Parse hexadecimal digits from 2Af! into n.
+125.2 Supply a default string of 0 for missing key key.
+126.3 Get k from the top-level section and use x if missing.
+127.4 Count the set bits of the byte.
+128.5 Rotate right by one bit.
+
+Reference and descriptor
+125.1 Construct an empty string table with case-sensitive keys.
+126.2 Set k in section s to the string 3.
+127.3 Toggle the least significant bit.
+128.4 Rotate left by one bit.
+129.5 Extract the base type of Meter.
+
+Configuration and type shape
+126.1 Declare mutable cfg and initialize it with the empty constructor.
+127.2 Test bit three without changing the receiver.
+128.3 Obtain the parity bit.
+129.4 Extract the generic head of Box specialized with int.
+130.5 Explicitly iterate the declared members of E.
+
+Numbers and names
+127.1 Set bit three of x.
+128.2 Count zeros at the least significant end.
+129.3 Count the type parameters of an array of three bytes.
+130.4 Obtain the declared identifier spelling of ec.
+131.5 Concatenate group one followed by group zero.
+
+Bounds and membership
+128.1 Count zeros at the most significant end.
+129.2 Query the type arity of a sequence of float.
+130.3 Find the dense declaration rank of eb.
+131.4 Project the first element of each nonempty group with it.
+132.5 Test whether left and b have an empty intersection using a named function.
+
+Types and sets
+129.1 Get the type name of int as text.
+130.2 Read the explicit ordinal value of eb.
+131.3 Project the length of each group with it.
+132.4 Compute the named symmetric difference of a and b.
+121.5 Supply the predefined set of valid hexadecimal digits.
+
+Elements and groups
+130.1 Count the number of names in the sparse enum E.
+131.2 Divide xs into two groups with the default distribution.
+132.3 Subtract the set b from a using a named call.
+121.4 Test a tab for ASCII whitespace.
+122.5 Make a three-character string by repeating the character x.
+
+String and collection functions
+131.1 Materialize the countdown from five through one as a sequence.
+132.2 Compute the named intersection of a and b.
+121.3 Apply the decimal digit test.
+122.4 Construct three spaces with the one-argument helper.
+123.5 Remove underscores and fold ASCII letters to lowercase with one method.
+
+Final five · library
+132.1 Unite a and b with an infix operator.
+121.2 Test for a letter or digit with a single predicate.
+122.3 Center xy in six columns with hyphens.
+123.4 Pass a named set containing dot and underscore as the trim characters.
+124.5 Skip up to a comma or colon in ab:c,d using a character set.

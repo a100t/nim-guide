@@ -159,6 +159,12 @@ def check_site(sheets):
         assert not repair.locator('.solution pre:visible').count()
         page.locator('a[href="#mix1"]').first.click()
         round_one = page.locator('#mix1')
+        round_one.locator('.blind input').check()
+        round_one.locator('input[type=text]').first.fill(sheets[0].forms[1].answer)
+        assert not round_one.locator('.feedback:visible,.solution:visible').count()
+        assert round_one.locator('.unblind').is_visible()
+        round_one.locator('.blind input').uncheck()
+        assert round_one.locator('.feedback').first.is_visible()
         round_one.locator('.solution label').first.click()
         assert round_one.locator('.solution pre').first.text_content()==sheets[0].forms[1].full
         round_one.locator('a[href="#mix2"]').click()
@@ -274,6 +280,16 @@ def check_recall():
         out = run('block 1 2',wrong+'\n'+b.code+'\n')
         assert 'Line 2:' in out and 'Corrected.' in out and 'Score: 0/1' in out, out
         assert 'Score: 1/1' in run('review 1 2',b.code+'\n')
+        mixed_key = bank['mix:01.2']['key']
+        exam = run('exam 1 1',':context\n:show\n')
+        assert 'No hints' in exam and 'Retry >' not in exam
+        assert exam.index('Score: 0/1') < exam.index('Answer: '+mixed_key)
+        assert 'mix:01.2' in run('status')
+        assert 'Score: 1/1' in run('exam 1 1',mixed_key+'\n')
+        assert 'mix:01.2' not in run('status')
+        exam = run('exam 5 109','wrong\n'*5)
+        assert 'Score: 0/5' in exam and exam.count('Answer: ')==5
+        assert 'Answer:' not in exam.split('Score:')[0] and 'Retry >' not in exam
         print('Native recall: retries, carry and',len(blocks.blocks()),'checked blocks passed')
 
 

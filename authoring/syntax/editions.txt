@@ -8,3 +8,4 @@ Retry a miss at the first differing character. Inspect the review queue or impor
 Write 24 complete Nim constructs with indentation. Each exercise has a runnable check and a separate answer.
 Adds 60 forms for mutation, control flow, implicit iterators, overloads, references and metaprogramming. Each new sheet runs its own assertions.
 Adds 60 checked library calls on characters, strings, parsing, configuration, sets of bits, enums, type traits and sequence groups.
+48 mixed rounds and an exam mode. Delay feedback until the end, then recall only the missed spellings.

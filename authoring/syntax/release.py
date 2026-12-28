@@ -35,7 +35,8 @@ def landing(sheets, layout):
             '- **Retry:** the trainer points to the first differing character before showing the answer. A correct retry stays in review until the next first-try success. `recall status` lists pending cards. Use `recall carry PATH` to merge IDs from a previous progress file.',
             '- **Results:** fill in the right-hand side of each library assertion. The bindings on a sheet carry forward.',
             '- **Repairs:** correct each rejected line before revealing the rule. The kit’s `repair.md` links each prompt to a full `.nim` file and its corrected version.',
-            '- **Mixed:** choose a five-question round. Each blank comes from a different part of the guide. The kit has `mixed.md` and `mixed-key.md` for offline practice.',
+            '- **Mixed:** choose a five-question round and check **Hide feedback** to test yourself. The kit has `mixed.md` and `mixed-key.md` for offline practice.',
+            '- **Exam:** run `recall exam 20` for 20 shuffled blanks, one attempt each. Corrections appear after the score. Use `:show` to skip and mark a miss. Run `recall review` to practice missed items.',
             '- The trainer checks exact spelling. For alternatives, replace `___` in the extracted kit. Use `nim check line/s01.nim` for syntax and types or `nim c -r result/s68.nim` for executable checks. Run `nim c -r library.nim` for all library answers.', '',
             f'{len(sheets)} sheets · {len(sheets)*5} forms · {sum(bool(s.trap) for s in sheets)} checked rejections · {len(lib)*5} library assertions. [Authoring notes](CONTEXT.md)', '',
             '## Editions', '']

@@ -6,11 +6,12 @@ from std/unicode import toRunes
 const
   bank = staticRead("cards.json")
   header = "Nim syntax practice / @EDITION@"
-  usage = """recall [all|gap|line|result|fix|mix|block|review] [count] [sheet]
+  usage = """recall [all|gap|line|result|fix|mix|block|exam|review] [count] [sheet]
   recall gap 10        ten gaps, shuffled without replacement
   recall line 5 37     the five whole lines on sheet 37
   recall result 5 68   five result expressions on sheet 68
   recall block 3       write three complete constructs, retaining indentation
+  recall exam 20       mixed blanks, no retries, corrections after the score
   recall review        up to ten previous misses
   recall status        list the IDs waiting for review
   recall carry FILE    merge matching IDs from a previous kit
@@ -81,7 +82,7 @@ proc carry(source, path: string; cards: JsonNode; missed: var HashSet[string]) =
   if missed.len > before: save(path, missed)
   echo "Added: ", missed.len - before, "  Unknown: ", skipped, "  Review: ", missed.len
 
-proc readReply(item: JsonNode; prompt: string): string =
+proc readReply(item: JsonNode; prompt: string; exam = false): string =
   let count = item["key"].getStr.count('\n') + 1
   var lines: seq[string]
   while lines.len < count:
@@ -92,7 +93,9 @@ proc readReply(item: JsonNode; prompt: string): string =
     if not stdin.readLine(line): return ":quit"
     case line.strip
     of ":show", ":quit": return line.strip
-    of ":context": echo item["context"].getStr
+    of ":context":
+      if exam: echo "No hints during an exam. :show skips this card."
+      else: echo item["context"].getStr
     else: lines.add line.strip(leading = count == 1)
   result = lines.join("\n")
 
@@ -112,15 +115,18 @@ proc run() =
   if mode == "carry" and args.len == 2:
     carry(args[1], path, cards, missed)
     return
-  if args.len > 3 or mode notin ["all", "gap", "line", "result", "fix", "mix", "block", "review"]:
+  if args.len > 3 or mode notin ["all", "gap", "line", "result", "fix", "mix", "block", "exam", "review"]:
     quit(usage, 2)
   let limit = if args.len > 1: positive(args[1]) else: 10
   let sheet = if args.len > 2: positive(args[2]) else: 0
+  let exam = mode == "exam"
   var choices: seq[JsonNode]
   for item in cards.items:
     if sheet != 0 and item["sheet"].getInt != sheet: continue
     if mode == "review":
       if item["id"].getStr notin missed: continue
+    elif exam:
+      if item["mode"].getStr != "mix": continue
     elif mode != "all" and item["mode"].getStr != mode:
       continue
     choices.add item
@@ -132,7 +138,11 @@ proc run() =
   randomize()
   shuffle(choices)
   let count = min(limit, choices.len)
-  echo "Exact spelling. One retry; only first attempts score. :context / :show / :quit"
+  if exam:
+    echo "Exam: answers after the score. :show skips for review. :quit stops."
+  else:
+    echo "Exact spelling. One retry; only first attempts score. :context / :show / :quit"
+  var corrections: seq[JsonNode]
   var correct, attempted: int
   for i in 0 ..< count:
     let item = choices[i]
@@ -140,17 +150,20 @@ proc run() =
     let key = item["key"].getStr
     echo "\n", i + 1, "/", count, "  ", id
     echo item["question"].getStr
-    let reply = readReply(item, "> ")
+    let reply = readReply(item, "> ", exam)
     if reply == ":quit": break
     inc attempted
     let wasMissed = id in missed
     if reply == key:
       inc correct
       missed.excl id
-      echo "Correct."
+      if not exam: echo "Correct."
     else:
       missed.incl id
     if wasMissed != (id in missed): save(path, missed)
+    if exam:
+      if reply != key: corrections.add item
+      continue
     if reply != key:
       if reply != ":show":
         echo hint(reply, key)
@@ -162,5 +175,9 @@ proc run() =
       echo "Answer: ", key
       echo item["note"].getStr
   echo "Score: ", correct, "/", attempted, "  Review: ", missed.len
+  for card in corrections:
+    echo "\n", card["id"].getStr, "\n", card["question"].getStr
+    echo "Answer: ", card["key"].getStr
+    echo card["note"].getStr
 
 when isMainModule: run()

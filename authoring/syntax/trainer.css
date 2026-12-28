@@ -27,6 +27,11 @@ main:has(.round:target) .sheet{display:none}
 .rounds a{padding:.65rem;background:var(--pale);border-radius:.45rem;font-size:.88rem}
 .fix .practice>pre{border-left:.32rem solid #ec9143}
 .round .solution>div{padding-bottom:1rem}
+.blind,.unblind{display:block;color:var(--sea);background:var(--pale);border-radius:.55rem;padding:.7rem;font-size:.94rem}
+.blind{cursor:pointer}.blind input{accent-color:var(--sea)}.unblind{display:none}
+.round:has(.blind input:checked) :is(.feedback,.solution){display:none}
+.round:has(.blind input:checked) input[type=text]{border-color:#8ba0ae;background:white}
+.round:has(.blind input:checked) .unblind{display:block}
 .construction input[type=text]{white-space:pre}.construction .complete{color:var(--sea);font-weight:700}
 .construction:has(input[type=text]:invalid) .complete{display:none}
 .modes{background:#e3ebef;border-radius:.75rem;padding:.25rem;margin-top:1rem}

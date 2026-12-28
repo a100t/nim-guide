@@ -20,6 +20,15 @@ The 108 sheets contain 540 forms. The PDF has forms on pp. 11–118, gaps on pp.
 
 `build.deck` derives 1,458 cards from the HTML keys. The ZIP packages `recall.nim` and `cards.json` together. Compiling the former embeds the latter. Review progress is keyed by mode, sheet and form; only missed IDs are kept, never typed responses. Use a new edition number when changing the meaning of a card. `python authoring/syntax/audit.py --recall` includes a compile and multi-session test in a temporary directory, using the exact files in the ZIP. The release script runs this automatically.
 
+## Editions 16–20
+
+- v16: the native trainer reports the first differing character and allows one retry. Only a correct first attempt clears a saved miss. `recall carry PATH` merges known IDs from an earlier progress file. Keep existing sheet IDs and block numbers stable when appending material.
+- v17: `blocks.txt` holds independent, multiline construction prompts. Each `@@` header identifies a related sheet and title. Follow the prompt with the exact model definition, then `==` and executable checks. Keep two-space indentation. The audit compiles the extracted `blocks/run.nim`, verifies that replacing the marker reconstructs each solution and checks a multiline retry.
+- v18 and v19: the 24 sheets numbered 109–132 cover language expressions and standard-library signatures. `probe_sheets` explicitly selects the language sheets safe to execute. The library runner includes every sheet with an import header.
+- v20: each of 48 independent five-card mixed rounds has a browser feedback toggle. `recall exam 20` draws from the 240 mixed cards, suppresses hints and retries, then prints missed keys after the score. Exam misses use the original mix IDs so a later `review` can clear them. The deck has 1,921 cards. The browser has 1,975 response fields because each of the 24 blocks spans multiple lines.
+
+The v20 PDF starts forms on p. 13, gaps on p. 145, symbols on p. 277, A–Z on p. 286, imports on p. 308, results on p. 312, lines on p. 360, repairs on p. 492, mixed rounds on p. 518, blocks on p. 567 and native practice on p. 616. Use the dynamic page calculations for later editions.
+
 ## Check and build from the repository root
 
 ```sh
@@ -28,6 +37,6 @@ python authoring/syntax/build.py
 python authoring/syntax/audit.py
 ```
 
-`forms.py` checks accepted sheets and intentional rejections with Nim 2.4.2. It checks reconstruction of both syntax drill levels. Success markers in `.checks/` include the source, mode, flags and compiler version. The library sheets and the explicitly selected syntax probes (85–96) are compiled and run with the native C backend. The kit separates these checks into `library.nim` and `probes.nim`. A literal or comment containing a blank can still parse: the trainer checks spelling separately.
+`forms.py` checks accepted sheets and intentional rejections with Nim 2.4.2. It checks reconstruction of both syntax drill levels. Success markers in `.checks/` include the source, mode, flags and compiler version. The library sheets and the explicitly selected syntax probes (85–96 and 109–120) are compiled and run with the native C backend. The kit separates these checks into `library.nim` and `probes.nim`. A literal or comment containing a blank can still parse: the trainer checks spelling separately.
 
 `build.py` uses Python 3.10+, Pygments, Typst 0.15.1, Ubuntu Sans and Ubuntu Mono. It produces the HTML, PDF, ZIP and standalone Typst. The `.typ` file alone is sufficient to typeset the PDF with the fonts available. `audit.py --book` needs PyMuPDF and accepts page numbers for PNG previews. `--site` uses Playwright with Chromium or `BROWSER_CHANNEL=chrome`, offline and without page scripts. No flag runs both.
