@@ -2,6 +2,7 @@
 from base64 import b64decode
 import os
 import sys
+import blocks
 import json
 import shutil
 import subprocess
@@ -35,7 +36,16 @@ def check_book(sheets):
     fixes = repairs(sheets)
     mix = fix+1+len(fixes)
     sets = mixed(sheets)
-    assert pages == len(doc.get_toc()) == mix+2+len(sets)
+    constructs = mix+1+len(sets)
+    units = blocks.blocks()
+    assert pages == len(doc.get_toc()) == constructs+2+len(units)*2
+    for b in units:
+        work = doc[constructs+b.number]
+        answer = doc[constructs+len(units)+b.number]
+        assert compact(b.prompt) in compact(work.get_text())
+        assert compact(b.code) in compact(answer.get_text())
+        assert answer.number in {l['page'] for l in work.get_links()}
+        assert work.number in {l['page'] for l in answer.get_links()}
     assert 'recall.nim' in doc[-1].get_text()
     links = 0
     for p in doc:
@@ -124,11 +134,13 @@ def check_site(sheets):
         keys.extend(c.key for group in mixed(sheets).values() for c in group)
         keys.extend(item for s in sheets for f in s.forms for item in (f.answer,f.full,f.expected) if item)
         fields = page.locator('.practice input[type=text]')
-        assert fields.count()==len(keys)
         with ZipFile(ROOT/ZIP) as archive:
             bank = json.loads(archive.read('cards.json'))
+        keys.extend(b.code for b in blocks.blocks())
         assert len({c['id'] for c in bank}) == len(keys)
         assert [c['key'] for c in bank] == keys
+        keys = [line for key in keys for line in key.splitlines()]
+        assert fields.count()==len(keys)
         bad = fields.evaluate_all('''(fields,keys)=>fields.flatMap((input,i)=>{
           input.value=keys[i]; const valid=input.matches(':valid');
           input.value+='!'; const invalid=input.matches(':invalid');input.value='';
@@ -137,7 +149,7 @@ def check_site(sheets):
         assert not bad, bad
         for width in [320,360,390,820,1280]:
             page.set_viewport_size({'width':width,'height':800})
-            for mode in ('map','s68','line68','result68','gap68','mix1','fix1'):
+            for mode in ('map','s68','line68','result68','gap68','mix1','b01','fix1'):
                 page.goto(site.as_uri()+'#'+mode)
                 assert page.evaluate('document.documentElement.scrollWidth')==width,(mode,width)
         repair = page.locator('#fix1')
@@ -185,6 +197,13 @@ def check_site(sheets):
         assert '5 / 5' not in sheet.locator('.intro.result').evaluate('e=>getComputedStyle(e,"::after").content')
         sheet.locator('.result .solution label').first.click()
         assert sheet.locator('.result .solution pre').first.is_visible()
+        page.locator('a[href="#b01"]').first.click()
+        form = page.locator('#b01')
+        for i,line in enumerate(blocks.blocks()[0].lines):
+            form.locator('input[type=text]').nth(i).fill(line)
+        assert form.locator('.complete').is_visible()
+        form.locator('input[type=text]').nth(1).fill('a = 2')
+        assert not form.locator('.complete').is_visible()
         with page.expect_download() as downloaded:
             page.locator('nav a[download]').click()
         assert downloaded.value.path().read_bytes()==(ROOT/ZIP).read_bytes()
@@ -199,12 +218,18 @@ def check_recall():
         with ZipFile(ROOT/ZIP) as archive:
             archive.extract('recall.nim',tmp)
             archive.extract('cards.json',tmp)
+            for name in archive.namelist():
+                if name.startswith('blocks/'): archive.extract(name,tmp)
         bank = {c['id']:c for c in json.loads((folder/'cards.json').read_text(encoding='utf8'))}
         flags = ['--colors:off','--hints:off','--skipUserCfg:on','--skipParentCfg:on',
                  '--parallelBuild:1',f'--nimcache:{ROOT / ".checks" / "recall-cache"}']
         if os.name=='nt' and shutil.which('gcc'):
             flags.append(f'--gcc.path:{os.path.dirname(shutil.which("gcc"))}')
         subprocess.run(['nim','c',*flags,'recall.nim'],cwd=tmp,check=True,timeout=240)
+        subprocess.run(['nim','c','-r',*flags,'blocks/run.nim'],cwd=tmp,check=True,timeout=240)
+        for b in blocks.blocks():
+            src = (folder/'blocks'/'work'/(b.name+'.nim')).read_text(encoding='utf8')
+            assert src.replace('{.error: "Replace this line with your block".}', b.code)==b.source(True)
         exe = folder / ('recall.exe' if os.name=='nt' else 'recall')
         progress = folder / f'{EDITION}-missed.txt'
         def run(args,answers='',status=0):
@@ -244,7 +269,12 @@ def check_recall():
         before = progress.read_bytes()
         run('carry old.txt',status=2)
         assert before==progress.read_bytes()
-        print('Native recall: shuffle, context, retries, persistence and carry passed')
+        b = blocks.blocks()[0]
+        wrong = b.code.replace('\n  ','\n ',1)
+        out = run('block 1 2',wrong+'\n'+b.code+'\n')
+        assert 'Line 2:' in out and 'Corrected.' in out and 'Score: 0/1' in out, out
+        assert 'Score: 1/1' in run('review 1 2',b.code+'\n')
+        print('Native recall: retries, carry and',len(blocks.blocks()),'checked blocks passed')
 
 
 if __name__ == '__main__':

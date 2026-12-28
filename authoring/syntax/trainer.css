@@ -27,6 +27,8 @@ main:has(.round:target) .sheet{display:none}
 .rounds a{padding:.65rem;background:var(--pale);border-radius:.45rem;font-size:.88rem}
 .fix .practice>pre{border-left:.32rem solid #ec9143}
 .round .solution>div{padding-bottom:1rem}
+.construction input[type=text]{white-space:pre}.construction .complete{color:var(--sea);font-weight:700}
+.construction:has(input[type=text]:invalid) .complete{display:none}
 .modes{background:#e3ebef;border-radius:.75rem;padding:.25rem;margin-top:1rem}
 .modes a{flex:1;display:block;text-align:center;padding:.6rem .2rem;font-size:.96rem;font-weight:710;border-radius:.55rem}
 .sheet:not(:has(.route:target)) .to-answer,.show-gap:target~.modes .to-gap,.show-line:target~.modes .to-line,.show-result:target~.modes .to-result{color:var(--gold);background:var(--ink)}

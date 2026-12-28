@@ -6,10 +6,11 @@ from std/unicode import toRunes
 const
   bank = staticRead("cards.json")
   header = "Nim syntax practice / @EDITION@"
-  usage = """recall [all|gap|line|result|fix|mix|review] [count] [sheet]
+  usage = """recall [all|gap|line|result|fix|mix|block|review] [count] [sheet]
   recall gap 10        ten gaps, shuffled without replacement
   recall line 5 37     the five whole lines on sheet 37
   recall result 5 68   five result expressions on sheet 68
+  recall block 3       write three complete constructs, retaining indentation
   recall review        up to ten previous misses
   recall status        list the IDs waiting for review
   recall carry FILE    merge matching IDs from a previous kit
@@ -43,7 +44,7 @@ proc save(path: string; missed: HashSet[string]) =
     for id in toSeq(missed.items).sorted(): file.writeLine(id)
   moveFile(tmp, path)
 
-proc hint(reply, key: string): string =
+proc lineHint(reply, key: string): string =
   let actual = reply.toRunes
   let target = key.toRunes
   var i = 0
@@ -51,6 +52,15 @@ proc hint(reply, key: string): string =
   if i == actual.len: return "Correct prefix. Continue at character " & $(i+1) & "."
   if i == target.len: return "Extra text starts at character " & $(i+1) & "."
   "First difference at character " & $(i+1) & "."
+
+proc hint(reply, key: string): string =
+  if '\n' notin key: return lineHint(reply,key)
+  let lines = reply.splitLines()
+  let expected = key.splitLines()
+  for i,line in expected:
+    if i >= lines.len: return "Missing line " & $(i+1)
+    if lines[i] != line:
+      return "Line " & $(i+1) & ": " & lineHint(lines[i],line)
 
 proc carry(source, path: string; cards: JsonNode; missed: var HashSet[string]) =
   if not fileExists(source): quit("Progress file not found.", 2)
@@ -72,13 +82,19 @@ proc carry(source, path: string; cards: JsonNode; missed: var HashSet[string]) =
   echo "Added: ", missed.len - before, "  Unknown: ", skipped, "  Review: ", missed.len
 
 proc readReply(item: JsonNode; prompt: string): string =
-  while true:
+  let count = item["key"].getStr.count('\n') + 1
+  var lines: seq[string]
+  while lines.len < count:
+    if count > 1: stdout.write(lines.len+1, "/", count, " ")
     stdout.write(prompt)
     stdout.flushFile()
-    if not stdin.readLine(result): return ":quit"
-    result = result.strip
-    if result != ":context": return
-    echo item["context"].getStr
+    var line: string
+    if not stdin.readLine(line): return ":quit"
+    case line.strip
+    of ":show", ":quit": return line.strip
+    of ":context": echo item["context"].getStr
+    else: lines.add line.strip(leading = count == 1)
+  result = lines.join("\n")
 
 proc run() =
   let args = commandLineParams()
@@ -96,7 +112,7 @@ proc run() =
   if mode == "carry" and args.len == 2:
     carry(args[1], path, cards, missed)
     return
-  if args.len > 3 or mode notin ["all", "gap", "line", "result", "fix", "mix", "review"]:
+  if args.len > 3 or mode notin ["all", "gap", "line", "result", "fix", "mix", "block", "review"]:
     quit(usage, 2)
   let limit = if args.len > 1: positive(args[1]) else: 10
   let sheet = if args.len > 2: positive(args[2]) else: 0

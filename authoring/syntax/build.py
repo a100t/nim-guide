@@ -5,6 +5,7 @@ from json import dumps
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import subprocess
 from dataclasses import dataclass
+import blocks
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import NimrodLexer
@@ -115,6 +116,8 @@ def deck(sheets):
             yield card('line',s,i,'Write the whole line. '+f.prompt+cue+'\n'+f.blank,f.full,f.note)
             if f.expected:
                 yield card('result',s,i,f.code+'\n'+f.assertion(True),f.expected,f.note)
+    for b in blocks.blocks():
+        yield b.card()
 
 
 def kit(sheets):
@@ -138,11 +141,14 @@ def kit(sheets):
             yield f'reject/{s.filename}', s.source('reject')
     yield 'library.nim', runner(sheets)
     yield 'probes.nim', probes(sheets)
+    yield from blocks.kit(blocks.blocks())
     yield 'recall.nim', (HERE/'recall.nim').read_text(encoding='utf8').replace('@EDITION@',EDITION)
     yield 'cards.json', dumps(list(deck(sheets)),ensure_ascii=False,indent=1)+'\n'
     readme[2:2] = ['## Shuffled recall', '',
         'Run `nim c recall.nim` beside `cards.json`. Try `./recall gap 10` or `.\\recall.exe gap 10` on Windows.',
-        'Modes: `all`, `gap`, `line`, `result`, `fix`, `mix`, `review`. Add a count and optionally a sheet number.',
+        'Modes: `all`, `gap`, `line`, `result`, `fix`, `mix`, `block`, `review`. Add a count and optionally a sheet number.',
+        'Use `./recall block 3` for multiline practice. Keep two spaces per indentation level.',
+        'Or replace the error marker in `blocks/work/b01.nim` and run `nim c -r blocks/work/b01.nim`. A passing run is silent.',
         '`:context` shows earlier forms. `:show` scores a miss; `:quit` stops. A first attempt always counts.',
         'A typo gets one retry with the first differing position. Only a correct first attempt clears a saved miss.',
         'Use `./recall status` to see IDs. `./recall carry nim-v15-missed.txt` merges matching IDs from a previous kit.',
@@ -256,6 +262,24 @@ def practice_link(s):
     return '<div class="pick">' + ''.join(link(route(s,m), LABELS[m]) for m in modes(s)) + '</div>'
 
 
+def block_html(items):
+    out = ['<h2 id="blocks">Write a complete construct</h2><div class="rounds">']
+    out.extend(link(b.name,b.label) for b in items)
+    out.append('</div>')
+    for i,b in enumerate(items):
+        out.append(f'<form class="round construction" id="{b.name}" autocomplete="off"><small>Block {b.number:02}</small><h2>{escape(b.title)}</h2><p>{escape(b.prompt)}</p>')
+        out.append('<p>Enter one line per box, with two spaces per indentation level.</p>')
+        for j,line in enumerate(b.lines,1):
+            out.append('<div class="practice">'+field(line,f'{b.name} line {j}',f'Line {j}')+'</div>')
+        out.append('<p class="complete">All lines match.</p>')
+        out.append(reveal(b.name+'-hint','hint','Indentation','<p>Leading spaces: '+b.indent+'</p>'))
+        out.append(reveal(b.name+'-tests','hint','Executable check',code(b.tests)))
+        out.append(reveal(b.name+'-answer','solution','Complete answer',code(b.code)+link(f's{b.sheet}','Related sheet →')))
+        nxt = link(items[i+1].name,'Next →') if i+1<len(items) else link('map','Finish')
+        out.append('<footer>'+link('blocks','All blocks')+'<button type="reset">Reset</button>'+nxt+'</footer></form>')
+    return '\n'.join(out)
+
+
 def sheet_html(s, routes, repair_links):
     anchors = ''.join(f'<span class="route show-{m}" id="{route(s,m)}"></span>' for m in modes(s)[1:])
     choices = ''.join(f'<a class="to-{m}" href="#{route(s,m)}">{LABELS[m]}</a>' for m in modes(s))
@@ -308,7 +332,7 @@ def html(sheets):
 <a download="{ZIP}" href="data:application/zip;base64,{data((ROOT/ZIP).read_bytes())}">ZIP ↓</a></nav>
 <main><header id="map"><small>Nim {VERSION}  /  Syntax {NUMBER}</small><h1>Write it from memory.</h1>
 <p>Start from a blank. Move through the sheets in the same mode.</p>
-<div class="start">{link('gap1','Gaps →')}{link('line1','Lines →')}{link(route(routes['result'][0],'result'),'Results →')}{link('fix','Repairs →')}{link('mix','Mixed →')}{link('shuffle','Shuffle →')}</div></header>
+<div class="start">{link('gap1','Gaps →')}{link('line1','Lines →')}{link(route(routes['result'][0],'result'),'Results →')}{link('fix','Repairs →')}{link('mix','Mixed →')}{link('blocks','Blocks →')}{link('shuffle','Shuffle →')}</div></header>
 <p class="guide">{len(sheets)*5} forms · {len(sheets)} sheets. Choose Forms to study, Gaps to recall tokens or Lines to write from memory. The trainer checks exact spellings. Nim may accept other forms.</p><div class="grid">''']
     for group in chunks([s for s in sheets if not s.imports],6):
         out.append(f'<div><h3>{escape(group[0].group)}</h3>')
@@ -325,6 +349,7 @@ def html(sheets):
     out.append(round_html('fix','Repair a rejected line',fixes,'Rewrite each line without leading indentation.'))
     out.append(round_html('mix','Mixed recall',list(mixes.values()),'Fill each blank independently.',list(mixes)))
     out.extend(sheet_html(s,routes,repair_links) for s in sheets)
+    out.append(block_html(blocks.blocks()))
     out.append('<h2 id="marks">Symbols</h2>')
     for name, entries in marks(sheets):
         out.append(f'<h3>{escape(name)}</h3>')
@@ -362,7 +387,10 @@ def book(sheets):
     fix_pages = {c.sheet:fix+i for i,g in enumerate(fixes,1) for c in g}
     mixes = mixed(sheets)
     mix = fix + len(fixes)+1
-    shuffle = mix + len(mixes)+1
+    units = blocks.blocks()
+    constructs = mix + len(mixes)+1
+    solutions = constructs+1+len(units)
+    shuffle = solutions+len(units)
     pages = shuffle
     out = [f'#set document(title: "Nim {VERSION} · Syntax", date: none)',
            f'#let version = "{VERSION}"\n#let edition = "{EDITION}"',
@@ -395,6 +423,7 @@ def book(sheets):
     tag(lines, 'Lines  ·  write from memory', True)
     tag(fix,f'Repairs  ·  {len(fix_pages)} rejected lines',True)
     tag(mix,f'Mixed recall  ·  {len(mixes)} rounds',True)
+    tag(constructs,f'Blocks  ·  {len(units)} complete constructs',True)
     tag(shuffle,'Shuffle and revisit misses  ·  local trainer',True)
     tag(results, f'Results  ·  {len(lib)*5} checked expressions', True)
     tag(compare, 'Symbols  ·  compare the same mark', True)
@@ -506,12 +535,40 @@ def book(sheets):
             end()
     rounds(fix,'Repair a rejected line',fixes,'Each line below fails in its original sheet. Rewrite it to match the prompt, then follow the check link.')
     rounds(mix,'Mixed recall',list(mixes.values()),'Fill each blank independently. Check the five answers after writing all five.',list(mixes))
+    begin('Write from memory','Complete constructs')
+    out.append('#text("Two spaces per level. Each answer has an executable check. Write your version before following the answer link.")')
+    for b in units:
+        tag(constructs+b.number,b.label)
+    end()
+    for b in units:
+        begin(f'Block {b.number:02}', b.title)
+        out.append(f'#text({q(b.prompt)})')
+        out.append('#bar("Write one line in each slot")')
+        for j in range(len(b.lines)):
+            out.append(f'#listing("{j+1}   _________________________________", dark: false)')
+        out.append('#bar("Your code must pass")')
+        out.append(f'#listing({q(b.tests)})')
+        tag(solutions+b.number-1,'Compare with the answer',True)
+        tag(start+b.sheet-1,'Review related syntax')
+        tag(constructs,'All blocks')
+        end()
+    for b in units:
+        begin(f'Block {b.number:02}  /  answer',b.title)
+        out.append(f'#listing({q(b.code)})')
+        out.append(f'#text({q("Leading spaces: "+b.indent)})')
+        out.append('#bar("Check")')
+        out.append(f'#listing({q(b.tests)}, dark: false)')
+        tag(constructs+b.number,'Try again')
+        if b.number<len(units): tag(constructs+b.number+1,'Next block',True)
+        tag(constructs,'All blocks')
+        end()
     begin('Offline practice','Shuffle and review')
     out.append('#text("From the extracted ZIP, compile beside cards.json. On Windows replace ./recall with .\\\\recall.exe.")')
     for command, help_text in [
         ('nim c recall.nim','Compile once with the supplied deck. The executable contains the questions.'),
         ('./recall all 10','Draw ten prompts without replacement. Compare the exact spelling, ignoring outer spaces.'),
         ('./recall line 5 37','Write five full lines from sheet 37. Other modes: gap, result, fix and mix.'),
+        ('./recall block 3','Write three complete constructs. Keep leading spaces. A retry identifies the line and character.'),
         (':context','Show earlier declarations from this sheet. Return to the same question.'),
         (':show','Reveal the answer and record a miss. For a typo, use the first differing character to retry once. The first attempt determines your score.'),
         ('./recall status','See pending card IDs. Use :quit to stop a session.'),
@@ -525,7 +582,7 @@ def book(sheets):
     (ROOT/(EDITION+'.typ')).write_text('\n'.join(out)+'\n', encoding='utf8',newline='\n')
     print('Forms',start,'drills',practice,'symbols',compare,'index',lookup,'library',directory,'results',results,'lines',lines,'pages',pages)
     return dict(forms=start, gaps=practice, symbols=compare, index=lookup, library=directory,
-                results=results, lines=lines, repairs=fix, mixed=mix, shuffle=shuffle, pages=pages)
+                results=results, lines=lines, repairs=fix, mixed=mix, blocks=constructs, shuffle=shuffle, pages=pages)
 
 
 if __name__ == '__main__':
