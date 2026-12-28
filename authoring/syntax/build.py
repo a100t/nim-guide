@@ -75,6 +75,26 @@ def repairs(sheets):
     return chunks(cards,4)
 
 
+def mixed(sheets):
+    groups = {}
+    seen = set()
+    for block in (HERE/'mix.txt').read_text(encoding='utf8').strip().split('\n\n'):
+        title,*lines = block.splitlines()
+        assert len(lines)==5 and title not in groups, title
+        cards = []
+        for line in lines:
+            ref, prompt = line.split(' ',1)
+            n,i = map(int,ref.split('.'))
+            assert 1<=n<=len(sheets) and 1<=i<=5 and (n,i) not in seen, ref
+            seen.add((n,i))
+            f = sheets[n-1].forms[i-1]
+            frame = f.line.strip().replace('«'+f.answer+'»',GAP)
+            assert frame.replace(GAP,f.answer)==f.full
+            cards.append(Card(n,i,frame,prompt,f.answer,f.note))
+        groups[title] = cards
+    return groups
+
+
 def kit(sheets):
     readme = ['# Nim 2.4.2 · Syntax', '', 'Pick one sheet. Each file is independent.',
               '1. Open `answer/s01.nim`. Memorize the five forms.',
@@ -105,6 +125,16 @@ def kit(sheets):
             name = sheets[c.sheet-1].filename
             repair_list.append(f'- [{c.ref}](reject/{name}) · [Answer](answer/{name})')
     yield 'repair.md', '\n'.join(repair_list)+'\n'
+    exercises = ['# Mixed recall', '', 'Each blank is independent. Write just the missing tokens, then open `mixed-key.md`.', '']
+    answers = ['# Mixed recall · key', '']
+    for j,(name,cards) in enumerate(mixed(sheets).items(),1):
+        for document in (exercises,answers):
+            document.append(f'## {j:02} · {name}\n')
+        for c in cards:
+            exercises.append(f'{c.ref} · {c.prompt}\n\n```nim\n{c.task}\n```\n')
+            answers.append(f'[{c.ref}](answer/{sheets[c.sheet-1].filename}) · {c.note}\n\n```nim\n{c.task.replace(GAP,c.key)}\n```\n')
+    yield 'mixed.md','\n'.join(exercises)
+    yield 'mixed-key.md','\n'.join(answers)
     yield 'README.md', '\n'.join(readme)+'\n'
 
 
@@ -169,19 +199,21 @@ def track_styles(count):
         '{background:var(--sea);color:white}' for i in range(1,count+1) for m in MODES[1:])
 
 
-def round_html(prefix, heading, groups, instruction):
+def round_html(prefix, heading, groups, instruction, names=None):
     parts = [f'<h2 id="{prefix}">{escape(heading)}</h2><p>{escape(instruction)}</p><div class="rounds">']
     for i,group in enumerate(groups,1):
-        parts.append(link(f'{prefix}{i}',f'{i:02}   /   {group[0].ref} – {group[-1].ref}'))
+        title = names[i-1] if names else f'{group[0].ref} – {group[-1].ref}'
+        parts.append(link(f'{prefix}{i}',f'{i:02}   /   {title}'))
     parts.append('</div>')
     for i,group in enumerate(groups,1):
         target = f'{prefix}{i}'
-        parts.append(f'<form class="round {prefix}" id="{target}" autocomplete="off"><small>{escape(heading)}  /  {i:02}</small><h3>{escape(instruction)}</h3>')
+        title = names[i-1] if names else heading
+        parts.append(f'<form class="round {prefix}" id="{target}" autocomplete="off"><small>{escape(title)}  /  {i:02}</small><h3>{escape(instruction)}</h3>')
         for j,c in enumerate(group,1):
             key = f'{target}-{j}'
             parts.append(f'<section class="practice"><b>{j} · {c.ref}</b>{code(c.task)}<p>{escape(c.prompt)}</p>')
             parts.append(field(c.key,key,'Type the corrected line' if prefix=='fix' else 'Missing syntax'))
-            answer = code(c.key) + f'<p>{escape(c.note)}</p>' + link(f's{c.sheet}',f'Form {c.ref} →')
+            answer = code(c.task.replace(GAP,c.key) if prefix=='mix' else c.key) + f'<p>{escape(c.note)}</p>' + link(f's{c.sheet}',f'Form {c.ref} →')
             parts.append(reveal(key,'solution','Answer and rule',answer)+'</section>')
         next_link = link(f'{prefix}{i+1}','Next round →') if i<len(groups) else link('map','Finish')
         parts.append('<footer>'+link(prefix,'Rounds')+'<button type="reset">Reset round</button>'+next_link+'</footer></form>')
@@ -236,6 +268,7 @@ def html(sheets):
     css = (HERE/'trainer.css').read_text(encoding='utf8') + '\n' + track_styles(5)
     routes = {m:[s for s in sheets if m in modes(s)] for m in MODES}
     fixes = repairs(sheets)
+    mixes = mixed(sheets)
     repair_links = {c.sheet:f'fix{i}' for i,g in enumerate(fixes,1) for c in g}
     out = [f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nim {VERSION} · Syntax and standard library</title><style>{css}</style>
@@ -243,7 +276,7 @@ def html(sheets):
 <a download="{ZIP}" href="data:application/zip;base64,{data((ROOT/ZIP).read_bytes())}">ZIP ↓</a></nav>
 <main><header id="map"><small>Nim {VERSION}  /  Syntax {NUMBER}</small><h1>Write it from memory.</h1>
 <p>Start from a blank. Move through the sheets in the same mode.</p>
-<div class="start">{link('gap1','Gaps →')}{link('line1','Lines →')}{link(route(routes['result'][0],'result'),'Results →')}{link('fix','Repairs →')}</div></header>
+<div class="start">{link('gap1','Gaps →')}{link('line1','Lines →')}{link(route(routes['result'][0],'result'),'Results →')}{link('fix','Repairs →')}{link('mix','Mixed →')}</div></header>
 <p class="guide">{len(sheets)*5} forms · {len(sheets)} sheets. Choose Forms to study, Gaps to recall tokens or Lines to write from memory. The trainer checks exact spellings. Nim may accept other forms.</p><div class="grid">''']
     for group in chunks([s for s in sheets if not s.imports],6):
         out.append(f'<div><h3>{escape(group[0].group)}</h3>')
@@ -254,6 +287,7 @@ def html(sheets):
         out.append(f'<div class="topic"><strong>{s.n:02} · {escape(s.title)}</strong><code>{escape(s.imports)}</code>{practice_link(s)}</div>')
     out.append('</div>')
     out.append(round_html('fix','Repair a rejected line',fixes,'Rewrite each line without leading indentation.'))
+    out.append(round_html('mix','Mixed recall',list(mixes.values()),'Fill each blank independently.',list(mixes)))
     out.extend(sheet_html(s,routes,repair_links) for s in sheets)
     out.append('<h2 id="marks">Symbols</h2>')
     for name, entries in marks(sheets):
@@ -290,7 +324,9 @@ def book(sheets):
     fixes = repairs(sheets)
     fix = lines + len(sheets)
     fix_pages = {c.sheet:fix+i for i,g in enumerate(fixes,1) for c in g}
-    pages = fix + len(fixes)
+    mixes = mixed(sheets)
+    mix = fix + len(fixes)+1
+    pages = mix + len(mixes)
     out = [f'#set document(title: "Nim {VERSION} · Syntax", date: none)',
            f'#let version = "{VERSION}"\n#let edition = "{EDITION}"',
            f'#let toc = 2\n#let practice = {practice}\n#let compare = {compare}\n#let terms = {lookup}\n#let pages = {pages}',
@@ -321,6 +357,7 @@ def book(sheets):
     tag(practice, 'Drills  ·  fill the missing syntax', True)
     tag(lines, 'Lines  ·  write from memory', True)
     tag(fix,f'Repairs  ·  {len(fix_pages)} rejected lines',True)
+    tag(mix,f'Mixed recall  ·  {len(mixes)} rounds',True)
     tag(results, f'Results  ·  {len(lib)*5} checked expressions', True)
     tag(compare, 'Symbols  ·  compare the same mark', True)
     tag(lookup, 'A–Z  ·  jump to a form', True)
@@ -411,15 +448,16 @@ def book(sheets):
         sheet_page(s,'Results',results,i)
     for i,s in enumerate(sheets):
         sheet_page(s,'Lines',lines,i)
-    def rounds(first, heading, groups, instruction):
+    def rounds(first, heading, groups, instruction, names=None):
         assert first == page+1
         begin('Practice',heading)
         out.append(f'#text({q(instruction)})')
         for i,g in enumerate(groups,1):
-            tag(first+i,f'Round {i:02}    /    {g[0].ref} – {g[-1].ref}')
+            title = names[i-1] if names else f'{g[0].ref} – {g[-1].ref}'
+            tag(first+i,f'Round {i:02}    /    {title}')
         end()
         for i,g in enumerate(groups,1):
-            begin(heading,f'Round {i:02}')
+            begin(f'{heading}  /  {i:02}',names[i-1] if names else f'Round {i:02}')
             out.append(f'#text({q(instruction)})')
             for j,c in enumerate(g,1):
                 out.append(f'#bar("{j}   /   {c.ref}")')
@@ -429,11 +467,12 @@ def book(sheets):
             tag(first,'All rounds',True)
             end()
     rounds(fix,'Repair a rejected line',fixes,'Each line below fails in its original sheet. Rewrite it to match the prompt, then follow the check link.')
+    rounds(mix,'Mixed recall',list(mixes.values()),'Fill each blank independently. Check the five answers after writing all five.',list(mixes))
     assert page == pages
     (ROOT/(EDITION+'.typ')).write_text('\n'.join(out)+'\n', encoding='utf8',newline='\n')
     print('Forms',start,'drills',practice,'symbols',compare,'index',lookup,'library',directory,'results',results,'lines',lines,'pages',pages)
     return dict(forms=start, gaps=practice, symbols=compare, index=lookup, library=directory,
-                results=results, lines=lines, repairs=fix, pages=pages)
+                results=results, lines=lines, repairs=fix, mixed=mix, pages=pages)
 
 
 if __name__ == '__main__':

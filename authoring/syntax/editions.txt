@@ -2,3 +2,4 @@ Start a drill before seeing the answer. Includes 84 whole-line PDF sheets, direc
 Repair rejected lines. Type a correction, then compare it with the compiler-checked form and its rule.
 Adds 60 forms for literals, ordinal types, assignment, operator declarations, generic dispatch and resumable iterators.
 Adds 60 checked library expressions: text, cursor parsing, streams, sequences, sets, table references, options and arithmetic.
+Mix 120 forms in 24 five-question rounds. Each round contrasts spellings from different sheets and links directly to the originals.

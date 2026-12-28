@@ -1,0 +1,167 @@
+Colons and equals
+1.2 Supply the type annotation for an integer.
+12.4 Pass y first as 2 and x second as 1 by name.
+32.2 Initialize fields x and y to 1 and 2.
+25.4 Declare integer n with a default of 1.
+73.2 Increase the stored value at key a by four in place.
+
+Brackets and parentheses
+19.4 Make seven a tuple of length one.
+21.1 Supply an empty sequence literal.
+23.2 Include characters a through c plus z.
+37.2 Specialize id at int and invoke it on 3.
+36.5 Dereference q, then read element one.
+
+Five uses of a name
+6.1 Quote the reserved word type.
+56.1 Export the type named T.
+31.2 Qualify tue by Day.
+47.2 Declare binary addition.
+48.4 Name the setter for first.
+
+Positions and lengths
+15.2 Stop before 3, starting at zero.
+22.1 Take the last element with an end-relative index.
+20.2 Start at 1, end at 3 and store characters.
+65.3 Take two UTF-8 code points starting at position one.
+71.2 Locate the insertion position after all threes.
+
+Signs and bases
+3.2 Write decimal fifteen as an octal literal.
+4.4 Supply the negative exponent for 0.0015.
+7.4 Select wrapping addition.
+82.1 Round the quotient of minus seven and three downward.
+100.2 Render five in four binary digits.
+
+Read or overwrite
+27.1 Make the integer slot writable.
+16.3 Iterate writable elements without indices.
+68.3 Retain only elements above one in the original.
+70.1 Return a sorted copy using an empty argument list.
+74.3 Obtain a writable entry at a, initializing to zero if absent.
+
+Type versus value
+24.2 Give Id a new identity over int.
+40.2 Use the type of the call next(2).
+93.3 Pass the integer type to label.
+79.2 Construct absence of int with a parenthesized type.
+38.2 Construct the integer Box containing seven.
+
+Choices and branches
+13.4 Produce 1 when n is positive, 0 otherwise.
+14.2 Give zero and two a shared branch.
+33.3 Compare the link with the empty reference literal.
+34.5 Start the boolean variant tag named ok.
+95.4 Specialize for string fields before checking the branch body.
+
+Hooks and callbacks
+43.1 Spell the type of a procedure from int to int with parameter x.
+44.5 Pass the procedure named f itself.
+45.5 Annotate the trailing block with an integer result.
+46.3 Introduce a lambda body.
+69.5 Pass the named predicate pos, with no implicit variable.
+
+Ways to leave
+17.1 Skip to the next iteration.
+26.4 Return the current implicit result immediately.
+17.3 Leave the block named outer.
+18.4 Introduce unconditional cleanup attached to try.
+18.5 Schedule the statement for scope exit.
+
+Case, quote and escape
+5.3 Insert a single newline escape.
+85.5 Write a raw literal containing a, double quote, b.
+64.5 Emit literal braces around x with no interpolation.
+97.3 Uppercase just the initial ASCII character.
+6.2 Refer to firstName in lowercase with an underscore.
+
+Dot, command and call
+12.2 Invoke echo as a command on 1 and 2.
+90.2 Subtract 2 from a using the receiver position.
+12.5 Call plus using a quoted routine name.
+21.4 Append four to xs with dot-command syntax.
+90.4 Double the whole difference a minus 2 with a parameterless dot.
+
+Signatures and modifiers
+28.1 Forward-declare f from int to int with parameter x.
+27.3 Borrow the string result for reading.
+29.4 Name the operator for automatic conversion to string.
+57.2 Combine noinline followed by discardable.
+58.1 Require an empty list of tracked exceptions.
+
+Type and size arguments
+38.3 Nest two sequence constructors around T.
+41.3 Group a static integer N separately from the type T.
+39.2 Combine int and string as a type class.
+92.4 Constrain A to integers and B to floating-point types.
+41.4 Supply static length four and element type int.
+
+Three meanings of a pair
+2.5 Ignore the first component of the binding.
+16.2 Request the index i and the current element x.
+16.5 Destructure a single yielded pair into a and b.
+30.3 Emit one pair containing one and two.
+67.4 Pair xs with the two-character array a, b.
+
+Text fragments
+61.4 Name the option that permits only one cut.
+62.2 Find the last dot using a char argument.
+66.2 Start scanning at offset two with a named parameter.
+98.3 Preserve trailing whitespace while removing leading whitespace.
+99.4 Copy bytes up to the comma into val, starting at i.
+
+Presence and payload
+79.1 Represent zero as a present option.
+80.4 Look for k, returning nil on a miss.
+73.4 Return nine for a missing c without inserting it.
+107.5 Remove a single option layer from d.
+74.5 Consume the entry at a and store its value in n.
+
+Order matters
+70.2 Choose a descending order with a named argument.
+103.5 Group subtractions from the right without a seed.
+77.4 Remove and return the front element.
+78.5 Replace the minimum with zero, returning the old minimum.
+104.4 Reverse a comparator by exchanging a and b.
+
+Iteration and collection
+30.5 Make the iterator resumable.
+94.5 Ask whether the saved iterator it has ended.
+72.3 Emit a set element containing x modulo two.
+75.2 Materialize the keys of t in traversal order.
+68.5 Accumulate a plus b, starting at five.
+
+Code as input
+49.4 Accept an argument before name resolution.
+51.2 Expose the declared v at the expansion site.
+53.3 Build an integer literal node for seven.
+54.2 Splice parameter x into a quotation.
+96.2 Probe whether n plus the string x is ill-typed.
+
+Inside a type
+32.5 Give integer field n the default value three.
+33.1 Introduce the body of a managed reference object.
+35.2 Derive a reference type from A.
+34.3 Construct the letter variant with character b.
+87.3 Label array elements left and right with two and five.
+
+Module boundaries
+55.2 Bring only strip into unqualified scope from strutils.
+56.4 Re-export the imported options module.
+59.3 Require the C calling convention.
+60.2 Declare a future carrying an integer.
+58.4 State the GC-safe restriction on a callback type.
+
+Symbols in context
+10.2 Join two strings with the infix operator.
+81.1 Turn a literal object expression into a JSON tree.
+48.2 Name the indexed assignment operator.
+88.2 Require a strict subset.
+108.5 Raise two to the fifth power with math's infix operator.
+
+Final five
+8.3 Require a and the negation of b.
+50.4 Invoke check on true with a trailing body.
+91.4 Add one and two after converting both to Step.
+106.5 Get or create the bucket at character x and append 7 as a command.
+83.5 Read the difference between finish and t in milliseconds.

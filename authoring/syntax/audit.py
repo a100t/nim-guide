@@ -5,7 +5,7 @@ import sys
 from zipfile import ZipFile
 import pymupdf as pdf
 from playwright.sync_api import sync_playwright
-from build import ZIP, kit, chunks, marks, terms, library, modes, repairs
+from build import ZIP, kit, chunks, marks, terms, library, modes, repairs, mixed
 from forms import ROOT, EDITION, GAP, read_sheets
 
 
@@ -29,7 +29,9 @@ def check_book(sheets):
     lines = results+len(lib)
     fix = lines+len(sheets)
     fixes = repairs(sheets)
-    assert pages == len(doc.get_toc()) == fix+1+len(fixes)
+    mix = fix+1+len(fixes)
+    sets = mixed(sheets)
+    assert pages == len(doc.get_toc()) == mix+1+len(sets)
     links = 0
     for p in doc:
         targets = p.get_links()
@@ -84,6 +86,13 @@ def check_book(sheets):
             assert compact(c.task) in text and start+c.sheet-1 in targets
             s = sheets[c.sheet-1]
             assert c.task in s.source('reject') and c.key in s.source()
+    for i,(name,group) in enumerate(sets.items(),1):
+        page = doc[mix+i]
+        text = compact(page.get_text())
+        assert compact(name) in text and text.count(GAP)==5, name
+        targets = {l['page'] for l in page.get_links()}
+        for c in group:
+            assert compact(c.task) in text and start+c.sheet-1 in targets, c.ref
     print(pages,'pages,',links,'links,',len(expected),'ZIP entries checked')
 
 
@@ -107,6 +116,7 @@ def check_site(sheets):
         assert [(a,b64decode(b).decode()) for a,b in files[1:]] == [
             (f'{m}{s.n:02}.nim',s.source(m)) for s in sheets for m in modes(s)]
         keys = [c.key for group in repairs(sheets) for c in group]
+        keys.extend(c.key for group in mixed(sheets).values() for c in group)
         keys.extend(item for s in sheets for f in s.forms for item in (f.answer,f.full,f.expected) if item)
         fields = page.locator('.practice input[type=text]')
         assert fields.count()==len(keys)
@@ -118,7 +128,7 @@ def check_site(sheets):
         assert not bad, bad
         for width in [320,360,390,820,1280]:
             page.set_viewport_size({'width':width,'height':800})
-            for mode in ('map','s68','line68','result68','gap68','fix1'):
+            for mode in ('map','s68','line68','result68','gap68','mix1','fix1'):
                 page.goto(site.as_uri()+'#'+mode)
                 assert page.evaluate('document.documentElement.scrollWidth')==width,(mode,width)
         repair = page.locator('#fix1')
@@ -126,6 +136,12 @@ def check_site(sheets):
         assert repair.locator('.solution pre').first.text_content() == keys[0]
         repair.locator('button').click()
         assert not repair.locator('.solution pre:visible').count()
+        page.locator('a[href="#mix1"]').first.click()
+        round_one = page.locator('#mix1')
+        round_one.locator('.solution label').first.click()
+        assert round_one.locator('.solution pre').first.text_content()==sheets[0].forms[1].full
+        round_one.locator('a[href="#mix2"]').click()
+        assert not page.locator('#mix2 .solution pre:visible').count()
         page.locator('nav a[href="#map"]').click()
         page.locator('.start a[href="#gap1"]').click()
         first = page.locator('#s1')

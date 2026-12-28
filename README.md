@@ -1,12 +1,12 @@
 # Nim 2.4.2 · Syntax & standard library
 
-**[Download the offline trainer](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v13.html)** · [421-page PDF](nim-v13.pdf) · [Nim practice kit](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v13-examples.zip) · [Typst](nim-v13.typ)
+**[Download the offline trainer](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v14.html)** · [446-page PDF](nim-v14.pdf) · [Nim practice kit](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v14-examples.zip) · [Typst](nim-v14.typ)
 
-**v13** · Adds 60 checked library expressions: text, cursor parsing, streams, sequences, sets, table references, options and arithmetic.
+**v14** · Mix 120 forms in 24 five-question rounds. Each round contrasts spellings from different sheets and links directly to the originals.
 
 Open the downloaded HTML or `index.html` locally. Choose a mode beside any sheet. **Next** keeps that mode. Correct answers light up the numbered markers. **Reset sheet** clears answers and closes reveals. No JavaScript or network connection is required.
 
-[Forms](nim-v13.pdf#page=11) | [Gaps](nim-v13.pdf#page=119) | [Lines](nim-v13.pdf#page=293) | [Imports](nim-v13.pdf#page=254) | [Results](nim-v13.pdf#page=257) | [Repairs](nim-v13.pdf#page=401) | [Symbols](nim-v13.pdf#page=227) | [A–Z](nim-v13.pdf#page=236)
+[Forms](nim-v14.pdf#page=11) | [Gaps](nim-v14.pdf#page=119) | [Lines](nim-v14.pdf#page=293) | [Imports](nim-v14.pdf#page=254) | [Results](nim-v14.pdf#page=257) | [Repairs](nim-v14.pdf#page=401) | [Mixed recall](nim-v14.pdf#page=422) | [Symbols](nim-v14.pdf#page=227) | [A–Z](nim-v14.pdf#page=236)
 
 ```nim
 import std/sequtils
@@ -17,42 +17,44 @@ xs.keepItIf(it > 1)
 doAssert xs == zs
 ```
 
-`filterIt` returns a new sequence. `keepItIf` changes the receiver. [Compare the spellings](nim-v13.pdf#page=78) · [Predict their results](nim-v13.pdf#page=264)
+`filterIt` returns a new sequence. `keepItIf` changes the receiver. [Compare the spellings](nim-v14.pdf#page=78) · [Predict their results](nim-v14.pdf#page=264)
 
 ## Pick a sheet
 
 | Sheets | Topic | Forms | Gaps | Lines | Results |
 | --- | --- | --- | --- | --- | --- |
-| 01–06 | Declarations & literals | [p. 11](nim-v13.pdf#page=11) | [p. 119](nim-v13.pdf#page=119) | [p. 293](nim-v13.pdf#page=293) | — |
-| 07–12 | Expressions & calls | [p. 17](nim-v13.pdf#page=17) | [p. 125](nim-v13.pdf#page=125) | [p. 299](nim-v13.pdf#page=299) | — |
-| 13–18 | Control flow | [p. 23](nim-v13.pdf#page=23) | [p. 131](nim-v13.pdf#page=131) | [p. 305](nim-v13.pdf#page=305) | — |
-| 19–24 | Built-in types | [p. 29](nim-v13.pdf#page=29) | [p. 137](nim-v13.pdf#page=137) | [p. 311](nim-v13.pdf#page=311) | — |
-| 25–30 | Routine syntax | [p. 35](nim-v13.pdf#page=35) | [p. 143](nim-v13.pdf#page=143) | [p. 317](nim-v13.pdf#page=317) | — |
-| 31–36 | Objects & indirection | [p. 41](nim-v13.pdf#page=41) | [p. 149](nim-v13.pdf#page=149) | [p. 323](nim-v13.pdf#page=323) | — |
-| 37–42 | Generic syntax | [p. 47](nim-v13.pdf#page=47) | [p. 155](nim-v13.pdf#page=155) | [p. 329](nim-v13.pdf#page=329) | — |
-| 43–48 | Callables & operators | [p. 53](nim-v13.pdf#page=53) | [p. 161](nim-v13.pdf#page=161) | [p. 335](nim-v13.pdf#page=335) | — |
-| 49–54 | Templates & macros | [p. 59](nim-v13.pdf#page=59) | [p. 167](nim-v13.pdf#page=167) | [p. 341](nim-v13.pdf#page=341) | — |
-| 55–60 | Imports & pragmas | [p. 65](nim-v13.pdf#page=65) | [p. 173](nim-v13.pdf#page=173) | [p. 347](nim-v13.pdf#page=347) | — |
-| 61–66 | Text & conversion | [p. 71](nim-v13.pdf#page=71) | [p. 179](nim-v13.pdf#page=179) | [p. 353](nim-v13.pdf#page=353) | [p. 257](nim-v13.pdf#page=257) |
-| 67–72 | Sequences & ordering | [p. 77](nim-v13.pdf#page=77) | [p. 185](nim-v13.pdf#page=185) | [p. 359](nim-v13.pdf#page=359) | [p. 263](nim-v13.pdf#page=263) |
-| 73–78 | Tables, sets & queues | [p. 83](nim-v13.pdf#page=83) | [p. 191](nim-v13.pdf#page=191) | [p. 365](nim-v13.pdf#page=365) | [p. 269](nim-v13.pdf#page=269) |
-| 79–84 | Options, JSON & utilities | [p. 89](nim-v13.pdf#page=89) | [p. 197](nim-v13.pdf#page=197) | [p. 371](nim-v13.pdf#page=371) | [p. 275](nim-v13.pdf#page=275) |
-| 85–90 | Literal & expression details | [p. 95](nim-v13.pdf#page=95) | [p. 203](nim-v13.pdf#page=203) | [p. 377](nim-v13.pdf#page=377) | — |
-| 91–96 | Type-directed syntax | [p. 101](nim-v13.pdf#page=101) | [p. 209](nim-v13.pdf#page=209) | [p. 383](nim-v13.pdf#page=383) | — |
-| 97–102 | Text operations | [p. 107](nim-v13.pdf#page=107) | [p. 215](nim-v13.pdf#page=215) | [p. 389](nim-v13.pdf#page=389) | [p. 281](nim-v13.pdf#page=281) |
-| 103–108 | Collection expressions | [p. 113](nim-v13.pdf#page=113) | [p. 221](nim-v13.pdf#page=221) | [p. 395](nim-v13.pdf#page=395) | [p. 287](nim-v13.pdf#page=287) |
+| 01–06 | Declarations & literals | [p. 11](nim-v14.pdf#page=11) | [p. 119](nim-v14.pdf#page=119) | [p. 293](nim-v14.pdf#page=293) | — |
+| 07–12 | Expressions & calls | [p. 17](nim-v14.pdf#page=17) | [p. 125](nim-v14.pdf#page=125) | [p. 299](nim-v14.pdf#page=299) | — |
+| 13–18 | Control flow | [p. 23](nim-v14.pdf#page=23) | [p. 131](nim-v14.pdf#page=131) | [p. 305](nim-v14.pdf#page=305) | — |
+| 19–24 | Built-in types | [p. 29](nim-v14.pdf#page=29) | [p. 137](nim-v14.pdf#page=137) | [p. 311](nim-v14.pdf#page=311) | — |
+| 25–30 | Routine syntax | [p. 35](nim-v14.pdf#page=35) | [p. 143](nim-v14.pdf#page=143) | [p. 317](nim-v14.pdf#page=317) | — |
+| 31–36 | Objects & indirection | [p. 41](nim-v14.pdf#page=41) | [p. 149](nim-v14.pdf#page=149) | [p. 323](nim-v14.pdf#page=323) | — |
+| 37–42 | Generic syntax | [p. 47](nim-v14.pdf#page=47) | [p. 155](nim-v14.pdf#page=155) | [p. 329](nim-v14.pdf#page=329) | — |
+| 43–48 | Callables & operators | [p. 53](nim-v14.pdf#page=53) | [p. 161](nim-v14.pdf#page=161) | [p. 335](nim-v14.pdf#page=335) | — |
+| 49–54 | Templates & macros | [p. 59](nim-v14.pdf#page=59) | [p. 167](nim-v14.pdf#page=167) | [p. 341](nim-v14.pdf#page=341) | — |
+| 55–60 | Imports & pragmas | [p. 65](nim-v14.pdf#page=65) | [p. 173](nim-v14.pdf#page=173) | [p. 347](nim-v14.pdf#page=347) | — |
+| 61–66 | Text & conversion | [p. 71](nim-v14.pdf#page=71) | [p. 179](nim-v14.pdf#page=179) | [p. 353](nim-v14.pdf#page=353) | [p. 257](nim-v14.pdf#page=257) |
+| 67–72 | Sequences & ordering | [p. 77](nim-v14.pdf#page=77) | [p. 185](nim-v14.pdf#page=185) | [p. 359](nim-v14.pdf#page=359) | [p. 263](nim-v14.pdf#page=263) |
+| 73–78 | Tables, sets & queues | [p. 83](nim-v14.pdf#page=83) | [p. 191](nim-v14.pdf#page=191) | [p. 365](nim-v14.pdf#page=365) | [p. 269](nim-v14.pdf#page=269) |
+| 79–84 | Options, JSON & utilities | [p. 89](nim-v14.pdf#page=89) | [p. 197](nim-v14.pdf#page=197) | [p. 371](nim-v14.pdf#page=371) | [p. 275](nim-v14.pdf#page=275) |
+| 85–90 | Literal & expression details | [p. 95](nim-v14.pdf#page=95) | [p. 203](nim-v14.pdf#page=203) | [p. 377](nim-v14.pdf#page=377) | — |
+| 91–96 | Type-directed syntax | [p. 101](nim-v14.pdf#page=101) | [p. 209](nim-v14.pdf#page=209) | [p. 383](nim-v14.pdf#page=383) | — |
+| 97–102 | Text operations | [p. 107](nim-v14.pdf#page=107) | [p. 215](nim-v14.pdf#page=215) | [p. 389](nim-v14.pdf#page=389) | [p. 281](nim-v14.pdf#page=281) |
+| 103–108 | Collection expressions | [p. 113](nim-v14.pdf#page=113) | [p. 221](nim-v14.pdf#page=221) | [p. 395](nim-v14.pdf#page=395) | [p. 287](nim-v14.pdf#page=287) |
 
 ## Practice
 
 - **Gaps:** supply the missing tokens. **Lines:** type the complete target line, omitting leading indentation. Use the frame for a hint.
 - **Results:** fill in the right-hand side of each library assertion. The bindings on a sheet carry forward.
 - **Repairs:** correct each rejected line before revealing the rule. The kit’s `repair.md` links each prompt to a full `.nim` file and its corrected version.
+- **Mixed:** choose a five-question round. Each blank comes from a different part of the guide. The kit has `mixed.md` and `mixed-key.md` for offline practice.
 - The trainer checks exact spelling. For alternatives, replace `___` in the extracted kit. Use `nim check line/s01.nim` for syntax and types or `nim c -r result/s68.nim` for executable checks. Run `nim c -r library.nim` for all library answers.
 
 108 sheets · 540 forms · 78 checked rejections · 180 library assertions. [Authoring notes](CONTEXT.md)
 
 ## Editions
 
+- [v14](nim-v14.pdf) · [HTML](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v14.html) · [ZIP](nim-v14-examples.zip) · Mix 120 forms in 24 five-question rounds. Each round contrasts spellings from different sheets and links directly to the originals.
 - [v13](nim-v13.pdf) · [HTML](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v13.html) · [ZIP](nim-v13-examples.zip) · Adds 60 checked library expressions: text, cursor parsing, streams, sequences, sets, table references, options and arithmetic.
 - [v12](nim-v12.pdf) · [HTML](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v12.html) · [ZIP](nim-v12-examples.zip) · Adds 60 forms for literals, ordinal types, assignment, operator declarations, generic dispatch and resumable iterators.
 - [v11](nim-v11.pdf) · [HTML](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v11.html) · [ZIP](nim-v11-examples.zip) · Repair rejected lines. Type a correction, then compare it with the compiler-checked form and its rule.
