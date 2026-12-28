@@ -11,7 +11,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-EDITION = 'nim-v17'
+EDITION = 'nim-v18'
 VERSION = '2.4.2'
 GAP = '___'
 
@@ -153,16 +153,16 @@ def check(sheet, version):
 
 
 def runner(sheets):
-    return ''.join(f'import answer/{s.filename[:-4]}\n' for s in sheets if s.imports)
+    return '{.warning[UnusedImport]: off.}\n' + ''.join(f'import answer/{s.filename[:-4]}\n' for s in sheets if s.imports)
 
 
 def probe_sheets(sheets):
     # Only opt in sheets whose module-level statements are deterministic and safe to run.
-    return [s for s in sheets if 85 <= s.n <= 96]
+    return [s for s in sheets if 85 <= s.n <= 96 or 109 <= s.n <= 120]
 
 
 def probes(sheets):
-    return ''.join(f'import answer/{s.filename[:-4]}\n' for s in probe_sheets(sheets))
+    return '{.warning[UnusedImport]: off.}\n' + ''.join(f'import answer/{s.filename[:-4]}\n' for s in probe_sheets(sheets))
 
 
 def check_results(sheets):

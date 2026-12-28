@@ -1,0 +1,108 @@
+Implicit forms & expansion
+@@ Ref and value syntax | ref alias · dereference copy · new reference · field access · object copy
+? Declare Handle as a reference to the existing value type Cell. | The underlying object type and its reference type have separate names.
+type Cell = object
+  n: int
+type Handle = «ref Cell»
+? Allocate a Cell through h using command syntax. | A freshly declared reference starts at nil. new sets h to a managed reference.
+var h: Handle
+«new h»
+? Assign a complete Cell with n equal to 3 through h. | Empty brackets select the referenced object instead of replacing the reference itself.
+«h[] = Cell(n: 3)»
+? Bind snapshot to the underlying object by value. | The copy has its own integer. The explicit dereference is significant here.
+let snapshot = «h[]»
+? Bind alias to the reference itself. | Field selection implicitly dereferences alias. Its field change is visible through h.
+let alias = «h»
+inc alias.n
+doAssert snapshot.n == 3 and h.n == 4
+! 3 | h = Cell(n: 3) | A Cell value cannot be assigned to the Handle variable itself.
+
+@@ Implicit loop iterators | custom items · custom pairs · implicit iteration · loop unpacking · iterator name
+? Declare an object Duo with integer fields a and b sharing the type. | This object will supply one-value and two-value traversals.
+type Duo = object
+  «a, b: int»
+? Name the iterator selected by an ordinary single-variable loop. | The element type follows the result colon.
+iterator «items»(d: Duo): int =
+  yield d.a
+  yield d.b
+? Name the iterator selected by two separate loop variables. | Each yield supplies an index-value tuple.
+iterator «pairs»(d: Duo): (int, int) =
+  yield (0, d.a)
+  yield (1, d.b)
+? Traverse d implicitly with one binding x. | The compiler finds items(d) from the single binding.
+let d = Duo(a: 4, b: 7)
+var xs: seq[int]
+«for x in d:» xs.add x
+? Traverse d implicitly with bindings i and x. | The same receiver now selects pairs(d).
+var total = 0
+«for i, x in d:» total += i * x
+doAssert xs == @[4, 7] and total == 7
+! 3 | entries | A routine named entries does not supply the implicit two-variable traversal.
+
+@@ Writable iterators | var yield · var iterator result · mutable elements · mutable receiver · iterator parameter
+? Declare V as a two-element integer array alias. | The length is fixed, so no element can move during traversal.
+type V = «array[2, int]»
+? Give slots a writable V parameter and writable integer yield type. | The two var annotations describe separate things: the receiver and the yielded location.
+iterator slots(«v: var V): var int» =
+  for i in 0..1:
+    yield v[i]
+? Call slots with the dot form in a for header. | x is a writable element rather than a copy of its integer value.
+var a: V = [1, 2]
+for x in «a.slots»: inc x
+? Invoke the same iterator as a plain call. | Both spellings select the same iterator with the same receiver.
+for x in «slots(a)»: x *= 2
+? Compare a with the fixed array containing 4 and 6. | Each traversal modified the stored integers. The literal needs no sequence prefix.
+doAssert a == «[4, 6]»
+! 2 | v: var V): int | Yielding an ordinary integer removes the write access required by inc.
+
+@@ Tuple and object patterns | field assignment · named tuple result · tuple indexing · field mutation · result tuple
+? Declare named tuple type Pair with fields a and b of type int. | Field labels are part of the named tuple declaration.
+type Pair = «tuple[a, b: int]»
+? Return a positional pair with x first and x plus one second. | The declared result type supplies the destination field names.
+func make(x: int): Pair = «(x, x + 1)»
+? Set field b of p to 7 through its name. | The dot denotes the named field of this tuple variable.
+var p = make(1)
+«p.b = 7»
+? Set the first field of p to 4 by position. | A tuple index is a compile-time constant. Position zero and field a select the same slot.
+«p[0] = 4»
+? Swap the fields by assigning a tuple of existing locations. | The right-hand values are obtained before the two writes.
+«(p.a, p.b) = (p.b, p.a)»
+doAssert p == (7, 4)
+! 4 | p[2] = 4 | The only positions in a two-component tuple are zero and one.
+
+@@ Compile-time spelling | astToStr · template argument text · static string · compile-time length · template substitution
+? Accept an untyped expression and return a string template result. | This template examines syntax instead of computing the supplied expression.
+template spelling(«x: untyped): string» =
+  astToStr(x)
+? Ask for the spelling of the identifier alpha without declaring it. | The argument is consumed as syntax. It does not need a runtime binding here.
+const a = «spelling(alpha)»
+? Capture the spelling of the sum 2 plus 3 with the built-in operator call. | The returned string describes the expression rather than its numeric result.
+const b = «astToStr(2 + 3)»
+? Accept a static string named s as the parameter of width. | The argument is known during compilation and can supply an array length.
+func width(«s: static[string]»): int = s.len
+? Use the computed width of a for a fixed array of char. | The expression in the first array parameter is evaluated at compile time.
+var letters: array[«width(a)», char]
+static: doAssert a == "alpha" and b == "2 + 3"
+doAssert letters.len == 5
+! 1 | x: typed): string | The typed parameter would require alpha to be declared at the call site.
+
+@@ Symbols and generated names | genSym · nskLet · quotation splice · quote block · macro hygiene
+? Import Nim's standard macro vocabulary. | The following declaration uses both a generated symbol and a quotation.
+«import std/macros»
+? Create a unique symbol for a let binding using nskLet and base name t. | genSym returns a symbol node. The supplied string is a base name rather than a caller-visible binding.
+macro twice(x: untyped): untyped =
+  let sym = «genSym(nskLet, "t")»
+  result = quote do:
+    block:
+      let `sym` = `x`
+      `sym` + `sym`
+? Declare the ordinary outer variable t with initial value 5. | The quoted local and this variable have different identities even though they share a spelling.
+«var t = 5»
+? Define tick with no arguments and an integer result. | Returning the incremented integer lets us count evaluations without another binding.
+«proc tick(): int =»
+  inc t
+  t
+? Pass one call of tick to the macro. | The generated let evaluates the expression once. The two reads of its symbol both see 6.
+let n = «twice(tick())»
+doAssert t == 6 and n == 12
+! 2 | genSym(nskProc, "t") | The symbol is used to declare a let, so its symbol kind must match that declaration.

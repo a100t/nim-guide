@@ -1,0 +1,113 @@
+Values & expression boundaries
+@@ Sequence storage | newSeqOfCap · newSeq · len · setLen · add array
+? Reserve eight integer slots without creating elements. | newSeqOfCap sets a capacity floor. The result starts with length zero.
+var xs = «newSeqOfCap[int](8)»
+doAssert xs.len == 0
+? Give xs two actual slots with a dot call. | Newly exposed integers start at zero. Index one is now valid.
+xs.«setLen(2)»
+doAssert xs == @[0, 0]
+? Append 4 and 5 together using an array literal. | add accepts a group of elements, so the array does not become a nested slot.
+xs.«add([4, 5])»
+? Take the final element out and save it as n. | pop returns the element and shortens the sequence.
+let n = xs.«pop()»
+doAssert n == 5 and xs.len == 3
+? Empty xs through a length change. | A length of zero removes every element. It makes no promise about the storage address.
+xs.«setLen(0)»
+doAssert xs.len == 0
+! 3 | add([4.0, 5.0]) | The open array must contain the sequence's element type. This sequence stores integers.
+
+@@ Slot removal | delete · del · insert · pop · position search
+? Find the position of 2 in xs using a dot call. | The first matching position is one. Check for a negative result when the value may be absent.
+var xs = @[1, 2, 3, 4]
+let i = xs.«find(2)»
+? Remove position i while preserving the order of the tail. | delete shifts the following elements to the left.
+xs.«delete(i)»
+doAssert xs == @[1, 3, 4]
+? Insert the integer 2 at index i. | The value precedes the position in the argument list.
+xs.«insert(2, i)»
+doAssert xs == @[1, 2, 3, 4]
+? Remove position i by moving the last element into it. | del is the shorter spelling for unordered removal.
+xs.«del(i)»
+doAssert xs == @[1, 4, 3]
+? Remove the final integer and save it as last. | Compare this final value with the result after an order-preserving removal.
+let last = «pop(xs)»
+doAssert last == 3 and xs == @[1, 4]
+
+@@ Mutable strings | newString · char assignment · newStringOfCap · string.add · string slice
+? Create a string with two addressable bytes using newString. | The length specifies existing slots. Write them before relying on their contents.
+var s = «newString(2)»
+? Set the first byte to a lowercase a. | String indexing takes one char on assignment, not a string of length one.
+«s[0] = 'a'»
+s[1] = 'b'
+? Reserve storage for six bytes with no existing text. | newStringOfCap returns an empty writable string.
+var t = «newStringOfCap(6)»
+doAssert t.len == 0
+? Append all of s to t with command syntax. | add accepts both strings and individual characters.
+«t.add s»
+t.add 'c'
+? Replace only the middle byte with the string XY using an inclusive range. | A slice takes a string on assignment and may change length.
+«t[1..1] = "XY"»
+doAssert t == "aXYc" and s == "ab"
+! 2 | s[0] = "a" | This subscript expects a char. Double quotes produce a string.
+
+@@ Copy and move expressions | move · assignment · value copy · swap variables · reset
+? Make an independent mutable value called b from a. | An ordinary sequence assignment gives value semantics when both names stay live.
+var a = @[2, 5]
+«var b = a»
+b[0] = 7
+doAssert a[0] == 2
+? Move b into a new mutable c with an explicit call. | The built-in sequence is left empty. The new binding holds its former elements.
+var c = «move(b)»
+doAssert b.len == 0 and c[0] == 7
+? Exchange the values of a and c. | Both arguments are variables. No temporary name is required in source.
+«swap(a, c)»
+doAssert a[0] == 7 and c[0] == 2
+? Return a to its type's default with reset. | reset mutates a variable in place. For a sequence the default length is zero.
+«reset(a)»
+doAssert a.len == 0
+? Explicitly construct the default sequence of int and assign it to c. | default takes a type and returns a value. The assignment is separate.
+c = «default(seq[int])»
+doAssert c.len == 0
+! 2 | move(@[2, 5]) | Explicit move takes a variable whose state it can reset.
+
+@@ Nesting expressions | grouped if · conditional argument · expression block · case argument · precedence
+? Group an if expression choosing 3 or 4 before doubling. | The parentheses place the multiplication outside both arms.
+const ok = true
+const x = «(if ok: 3 else: 4)» * 2
+? Pass a conditional as the only argument, choosing 2 or 5. | The argument expression ends at the call's closing parenthesis.
+func twice(n: int): int = n * 2
+const y = twice(«if ok: 2 else: 5»)
+? Group two statements as a single expression with a semicolon. | The last statement produces the value. The binding is local to this group.
+let z = «(let t = y; t + 1)»
+? Pass a block expression to twice. | After the colon, indent the block body inside the call.
+let w = twice(«block:»
+  let a = 3
+  a + 1)
+? Choose between two integers with case on a boolean constant. | Both bool values have a branch. Each branch provides the same result type.
+let v = «case ok»
+  of true: x
+  of false: y
+doAssert (x, y, z, w, v) == (6, 4, 5, 8, 6)
+! 2 | if ok: 2 else: "5" | A value-producing conditional cannot combine these incompatible branches.
+
+@@ Exception control | named exception · bare raise · rethrow · finally arm · reverse defer
+? Define E as a catchable exception object. | The declaration derives an object type; newException constructs a reference to it.
+type E = «object of CatchableError»
+? Declare the only exception type permitted to escape fail. | The effect list uses brackets inside the raises pragma.
+proc fail() «{.raises: [E].}» =
+  raise newException(E, "x")
+? Rethrow the active exception without restating its value. | A bare raise inside the handler propagates the original exception.
+proc again() =
+  try: fail()
+  except E: «raise»
+? Catch E as e at the outer level. | The message is still the one set by fail. The finally arm runs after the matching handler.
+var trace = ""
+try: again()
+«except E as e:» trace.add e.msg
+finally: trace.add 'f'
+? Arrange for a to be appended after b by deferring the first statement. | Registered defers leave a scope in reverse order of registration.
+block:
+  «defer:» trace.add 'a'
+  defer: trace.add 'b'
+doAssert trace == "xfba"
+! 2 | {.raises: [].} | This procedure actually raises E, which an empty effect list forbids.

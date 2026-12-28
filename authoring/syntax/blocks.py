@@ -54,4 +54,4 @@ def kit(items):
     for b in items:
         for mode in ('answer','work'):
             yield f'blocks/{mode}/{b.name}.nim', b.source(mode=='answer')
-    yield 'blocks/run.nim', ''.join(f'import answer/{b.name}\n' for b in items)
+    yield 'blocks/run.nim', '{.warning[UnusedImport]: off.}\n' + ''.join(f'import answer/{b.name}\n' for b in items)
