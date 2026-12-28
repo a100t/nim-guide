@@ -9,9 +9,16 @@ The active authoring source is `authoring/syntax/`. `index.html` is the current 
 - Each numbered text file contains six `@@` sheets. Each sheet is one complete Nim module, split into five successive forms. Each `?` line gives the prompt, a separator ` | ` and the rule. Put `«…»` around the exact tokens to recall. The containing line is also a whole-line drill. Keep the indentation outside the markers. Both exercises must reconstruct the original source.
 - An optional `!` line names a form number, rejected substitution and reason. The replacement must fail under `nim check` in the same module. An expression that parses but might fail at runtime is not a valid rejection.
 - Library sheets start with `> import std/...` after the header and add `= expression | expected` after each form. Each becomes a `doAssert` immediately after the snippet. Use stable expected values, never unspecified hash order or local timezone. In Results mode the entire right-hand side becomes the blank.
-- `marks.txt` links punctuation and contrasts to actual lines by `sheet.form`, independent of page numbers. The v9 PDF has the forms on pp. 9–92, drills on pp. 93–176, symbols on pp. 177–184, index on pp. 185–198, import directory on pp. 199–200 and result drills on pp. 201–224.
+- `marks.txt` links punctuation and contrasts to actual lines by `sheet.form`, independent of page numbers. `mix.txt` holds groups of five independent prompts in the same notation. Each uses the actual marked line from its sheet. A mixed prompt must include enough context to answer without seeing earlier items.
 - Set `EDITION` in `forms.py` and append a line to `editions.txt` before publishing. Run `python authoring/syntax/release.py --nim` to check the compiler inputs, generate the PDF, Typst, ZIP and reader, run both audits and refresh README with calculated page links. For purely presentational edits without changes to checked inputs omit `--nim`. Keep all older release files intact. Use the existing tools.
 - Since v10 the active sheet mode is encoded in the fragment (`#s1`, `#gap1`, `#line1`, `#result61`). Never reveal an answer while navigating between drills. Reveals use form controls to support a complete script-free reset.
+- v11 introduced repair rounds; v12 and v13 added 120 forms, including 60 more checked library expressions. v14 introduced 24 mixed rounds. v15 adds an optional native trainer in the ZIP. The website still runs entirely offline without scripts.
+
+## Edition 15
+
+The 108 sheets contain 540 forms. The PDF has forms on pp. 11–118, gaps on pp. 119–226, symbols on pp. 227–235, index on pp. 236–253, imports on pp. 254–256, result drills on pp. 257–292, whole lines on pp. 293–400, repairs on pp. 401–421, mixed rounds on pp. 422–446 and local practice on p. 447.
+
+`build.deck` derives 1,458 cards from the HTML keys. The ZIP packages `recall.nim` and `cards.json` together. Compiling the former embeds the latter. Review progress is keyed by mode, sheet and form; only missed IDs are kept, never typed responses. Use a new edition number when changing the meaning of a card. `python authoring/syntax/audit.py --recall` includes a compile and multi-session test in a temporary directory, using the exact files in the ZIP. The release script runs this automatically.
 
 ## Check and build from the repository root
 
@@ -21,6 +28,6 @@ python authoring/syntax/build.py
 python authoring/syntax/audit.py
 ```
 
-`forms.py` checks accepted sheets and intentional rejections with Nim 2.4.2. It checks reconstruction of both syntax drill levels. Success markers in `.checks/` include the source, mode, flags and compiler version. The library sheets are also compiled and run together with the native C backend. The kit includes the same `library.nim` driver and individual result exercises. A literal or comment containing a blank can still parse: the trainer checks spelling separately.
+`forms.py` checks accepted sheets and intentional rejections with Nim 2.4.2. It checks reconstruction of both syntax drill levels. Success markers in `.checks/` include the source, mode, flags and compiler version. The library sheets and the explicitly selected syntax probes (85–96) are compiled and run with the native C backend. The kit separates these checks into `library.nim` and `probes.nim`. A literal or comment containing a blank can still parse: the trainer checks spelling separately.
 
 `build.py` uses Python 3.10+, Pygments, Typst 0.15.1, Ubuntu Sans and Ubuntu Mono. It produces the HTML, PDF, ZIP and standalone Typst. The `.typ` file alone is sufficient to typeset the PDF with the fonts available. `audit.py --book` needs PyMuPDF and accepts page numbers for PNG previews. `--site` uses Playwright with Chromium or `BROWSER_CHANNEL=chrome`, offline and without page scripts. No flag runs both.

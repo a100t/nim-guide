@@ -95,6 +95,28 @@ def mixed(sheets):
     return groups
 
 
+def deck(sheets):
+    """Use exactly the checked web keys, including the independent mixed prompts."""
+    def card(mode, s, i, question, key, note):
+        earlier = '\n'.join(f.code for f in s.forms[:i-1])
+        if s.imports:
+            question = s.imports+'\n'+question
+        return dict(id=f'{mode}:{s.n:02}.{i}', mode=mode, sheet=s.n, key=key, note=note,
+                    question=question, context=earlier or 'First form on this sheet.')
+    for kind,groups in [('fix',repairs(sheets)),('mix',mixed(sheets).values())]:
+        for group in groups:
+            for c in group:
+                instruction = 'Correct the whole line.' if kind=='fix' else 'Fill the blank.'
+                yield card(kind,sheets[c.sheet-1],c.number,'\n'.join([instruction,c.task,c.prompt]),c.key,c.note)
+    for s in sheets:
+        for i,f in enumerate(s.forms,1):
+            yield card('gap',s,i,f.prompt+'\n'+f.replace(GAP),f.answer,f.note)
+            cue = '\nGiven: '+f.cue if f.cue else ''
+            yield card('line',s,i,'Write the whole line. '+f.prompt+cue+'\n'+f.blank,f.full,f.note)
+            if f.expected:
+                yield card('result',s,i,f.code+'\n'+f.assertion(True),f.expected,f.note)
+
+
 def kit(sheets):
     readme = ['# Nim 2.4.2 · Syntax', '', 'Pick one sheet. Each file is independent.',
               '1. Open `answer/s01.nim`. Memorize the five forms.',
@@ -116,6 +138,14 @@ def kit(sheets):
             yield f'reject/{s.filename}', s.source('reject')
     yield 'library.nim', runner(sheets)
     yield 'probes.nim', probes(sheets)
+    yield 'recall.nim', (HERE/'recall.nim').read_text(encoding='utf8').replace('@EDITION@',EDITION)
+    yield 'cards.json', dumps(list(deck(sheets)),ensure_ascii=False,indent=1)+'\n'
+    readme[2:2] = ['## Shuffled recall', '',
+        'Run `nim c recall.nim` beside `cards.json`. Try `./recall gap 10` or `.\\recall.exe gap 10` on Windows.',
+        'Modes: `all`, `gap`, `line`, `result`, `fix`, `mix`, `review`. Add a count and optionally a sheet number.',
+        '`:context` shows earlier forms. `:show` scores a miss; `:quit` stops before scoring that prompt.',
+        f'Wrong and revealed card IDs go in `{EDITION}-missed.txt` beside the executable. Correct recall removes them.',
+        'Use `./recall review` to revisit them. No typed answers are saved.', '', '## Single sheets', '']
     repair_list = ['# Correct the marked form', '',
                    'Open the rejected module. Correct the line in the numbered form, then run `nim check` on the file.',
                    'Compare with the matching answer only after trying a correction.', '']
@@ -276,7 +306,7 @@ def html(sheets):
 <a download="{ZIP}" href="data:application/zip;base64,{data((ROOT/ZIP).read_bytes())}">ZIP ↓</a></nav>
 <main><header id="map"><small>Nim {VERSION}  /  Syntax {NUMBER}</small><h1>Write it from memory.</h1>
 <p>Start from a blank. Move through the sheets in the same mode.</p>
-<div class="start">{link('gap1','Gaps →')}{link('line1','Lines →')}{link(route(routes['result'][0],'result'),'Results →')}{link('fix','Repairs →')}{link('mix','Mixed →')}</div></header>
+<div class="start">{link('gap1','Gaps →')}{link('line1','Lines →')}{link(route(routes['result'][0],'result'),'Results →')}{link('fix','Repairs →')}{link('mix','Mixed →')}{link('shuffle','Shuffle →')}</div></header>
 <p class="guide">{len(sheets)*5} forms · {len(sheets)} sheets. Choose Forms to study, Gaps to recall tokens or Lines to write from memory. The trainer checks exact spellings. Nim may accept other forms.</p><div class="grid">''']
     for group in chunks([s for s in sheets if not s.imports],6):
         out.append(f'<div><h3>{escape(group[0].group)}</h3>')
@@ -285,7 +315,10 @@ def html(sheets):
     out.append('</div><h2 id="library">Standard library</h2><p>Choose an import. Each sheet has five calls and five executable checks. Use Results to hide the expected values.</p><div class="catalog">')
     for s in library(sheets):
         out.append(f'<div class="topic"><strong>{s.n:02} · {escape(s.title)}</strong><code>{escape(s.imports)}</code>{practice_link(s)}</div>')
-    out.append('</div>')
+    out.append('''</div><div class="topic" id="shuffle"><h2>Shuffle and revisit misses</h2>
+<p>Extract the ZIP. Run <code>nim c recall.nim</code> in its root. The questions are built into your local executable.</p>
+<pre>./recall all 10\n./recall line 5 37\n./recall review</pre>
+<p>On Windows use <code>.\\recall.exe</code>. Enter <code>:context</code> for earlier declarations, <code>:show</code> to reveal and mark a miss, or <code>:quit</code> to finish. Only missed card IDs are saved, beside the executable.</p></div>''')
     out.append(round_html('fix','Repair a rejected line',fixes,'Rewrite each line without leading indentation.'))
     out.append(round_html('mix','Mixed recall',list(mixes.values()),'Fill each blank independently.',list(mixes)))
     out.extend(sheet_html(s,routes,repair_links) for s in sheets)
@@ -326,7 +359,8 @@ def book(sheets):
     fix_pages = {c.sheet:fix+i for i,g in enumerate(fixes,1) for c in g}
     mixes = mixed(sheets)
     mix = fix + len(fixes)+1
-    pages = mix + len(mixes)
+    shuffle = mix + len(mixes)+1
+    pages = shuffle
     out = [f'#set document(title: "Nim {VERSION} · Syntax", date: none)',
            f'#let version = "{VERSION}"\n#let edition = "{EDITION}"',
            f'#let toc = 2\n#let practice = {practice}\n#let compare = {compare}\n#let terms = {lookup}\n#let pages = {pages}',
@@ -358,6 +392,7 @@ def book(sheets):
     tag(lines, 'Lines  ·  write from memory', True)
     tag(fix,f'Repairs  ·  {len(fix_pages)} rejected lines',True)
     tag(mix,f'Mixed recall  ·  {len(mixes)} rounds',True)
+    tag(shuffle,'Shuffle and revisit misses  ·  local trainer',True)
     tag(results, f'Results  ·  {len(lib)*5} checked expressions', True)
     tag(compare, 'Symbols  ·  compare the same mark', True)
     tag(lookup, 'A–Z  ·  jump to a form', True)
@@ -468,11 +503,24 @@ def book(sheets):
             end()
     rounds(fix,'Repair a rejected line',fixes,'Each line below fails in its original sheet. Rewrite it to match the prompt, then follow the check link.')
     rounds(mix,'Mixed recall',list(mixes.values()),'Fill each blank independently. Check the five answers after writing all five.',list(mixes))
+    begin('Offline practice','Shuffle and review')
+    out.append('#text("From the extracted ZIP, compile beside cards.json. On Windows replace ./recall with .\\\\recall.exe.")')
+    for command, help_text in [
+        ('nim c recall.nim','Compile once with the supplied deck. The executable contains the questions.'),
+        ('./recall all 10','Draw ten prompts without replacement. Compare the exact spelling, ignoring outer spaces.'),
+        ('./recall line 5 37','Write five full lines from sheet 37. Other modes: gap, result, fix and mix.'),
+        (':context','Show earlier declarations from this sheet. Return to the same question.'),
+        (':show','Reveal the answer and record a miss. Use :quit to stop before scoring the current prompt.'),
+        ('./recall review','Revisit misses. A correct answer removes the card from the saved list. Only card IDs are stored beside the executable.')]:
+        out.append(f'#listing({q(command)})\n#text({q(help_text)})\n')
+    tag(mix,'Mixed recall',True)
+    tag(fix,'Repair a line')
+    end()
     assert page == pages
     (ROOT/(EDITION+'.typ')).write_text('\n'.join(out)+'\n', encoding='utf8',newline='\n')
     print('Forms',start,'drills',practice,'symbols',compare,'index',lookup,'library',directory,'results',results,'lines',lines,'pages',pages)
     return dict(forms=start, gaps=practice, symbols=compare, index=lookup, library=directory,
-                results=results, lines=lines, repairs=fix, mixed=mix, pages=pages)
+                results=results, lines=lines, repairs=fix, mixed=mix, shuffle=shuffle, pages=pages)
 
 
 if __name__ == '__main__':

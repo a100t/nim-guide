@@ -2,6 +2,10 @@
 from base64 import b64decode
 import os
 import sys
+import json
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 import pymupdf as pdf
 from playwright.sync_api import sync_playwright
@@ -31,7 +35,8 @@ def check_book(sheets):
     fixes = repairs(sheets)
     mix = fix+1+len(fixes)
     sets = mixed(sheets)
-    assert pages == len(doc.get_toc()) == mix+1+len(sets)
+    assert pages == len(doc.get_toc()) == mix+2+len(sets)
+    assert 'recall.nim' in doc[-1].get_text()
     links = 0
     for p in doc:
         targets = p.get_links()
@@ -120,6 +125,10 @@ def check_site(sheets):
         keys.extend(item for s in sheets for f in s.forms for item in (f.answer,f.full,f.expected) if item)
         fields = page.locator('.practice input[type=text]')
         assert fields.count()==len(keys)
+        with ZipFile(ROOT/ZIP) as archive:
+            bank = json.loads(archive.read('cards.json'))
+        assert len({c['id'] for c in bank}) == len(keys)
+        assert [c['key'] for c in bank] == keys
         bad = fields.evaluate_all('''(fields,keys)=>fields.flatMap((input,i)=>{
           input.value=keys[i]; const valid=input.matches(':valid');
           input.value+='!'; const invalid=input.matches(':invalid');input.value='';
@@ -183,9 +192,50 @@ def check_site(sheets):
     print(len(keys),'practice inputs,',len(files)-1,'source downloads, reveals, reset, offline layouts 320–1280px')
 
 
+def check_recall():
+    # Compile the files shipped to the learner, then exercise persistence across processes.
+    with TemporaryDirectory(dir=ROOT/'.checks') as tmp:
+        folder = ROOT/'.checks'/tmp
+        with ZipFile(ROOT/ZIP) as archive:
+            archive.extract('recall.nim',tmp)
+            archive.extract('cards.json',tmp)
+        bank = {c['id']:c for c in json.loads((folder/'cards.json').read_text(encoding='utf8'))}
+        flags = ['--colors:off','--hints:off','--skipUserCfg:on','--skipParentCfg:on',
+                 '--parallelBuild:1',f'--nimcache:{ROOT / ".checks" / "recall-cache"}']
+        if os.name=='nt' and shutil.which('gcc'):
+            flags.append(f'--gcc.path:{os.path.dirname(shutil.which("gcc"))}')
+        subprocess.run(['nim','c',*flags,'recall.nim'],cwd=tmp,check=True,timeout=240)
+        exe = folder / ('recall.exe' if os.name=='nt' else 'recall')
+        progress = folder / f'{EDITION}-missed.txt'
+        def run(args,answers='',status=0):
+            proc = subprocess.run([str(exe),*args.split()],input=answers,encoding='utf8',
+                                  capture_output=True,cwd=tmp,timeout=12)
+            assert proc.returncode==status,(args,proc.stdout,proc.stderr)
+            return proc.stdout
+        assert 'No misses' in run('review')
+        assert 'Score: 0/0' in run('all 1',':quit\n')
+        assert not progress.exists()
+        run('gap 0',status=2)
+        run('result 1 1',status=2)
+        assert 'Score: 0/5' in run('gap 8 1',':show\n'*5)
+        missed = progress.read_text().splitlines()[1:]
+        assert set(missed)=={f'gap:01.{i}' for i in range(1,6)}
+        for mode,n in [('fix',1),('mix',1),('result',68),('line',37)]:
+            first = run(f'{mode} 1 {n}',':context\nwrong answer\n')
+            ids = [x for x in progress.read_text().splitlines()[1:] if x.startswith(mode+':')]
+            assert len(ids)==1 and bank[ids[0]]['sheet']==n
+            card = bank[ids[0]]
+            assert card['context'] in first and 'Answer: '+card['key'] in first
+            assert 'Score: 1/1  Review: 5' in run(f'review 1 {n}' if n!=1 else f'{mode} 1 {n}',card['key']+'\n')
+        assert 'wrong answer' not in progress.read_text()
+        print('Native recall: shuffle, limits, context, quit, reveal, persistence and correction passed')
+
+
 if __name__ == '__main__':
     sheets = read_sheets()
     if '--site' not in sys.argv:
         check_book(sheets)
     if '--book' not in sys.argv:
         check_site(sheets)
+    if '--recall' in sys.argv:
+        check_recall()

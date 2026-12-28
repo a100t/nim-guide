@@ -30,6 +30,7 @@ def landing(sheets, layout):
         out.append(f'| {s.n:02}–{group[-1].n:02} | {s.group} | {links} | {results} |')
     out += ['', '## Practice', '',
             '- **Gaps:** supply the missing tokens. **Lines:** type the complete target line, omitting leading indentation. Use the frame for a hint.',
+            '- **Shuffle:** compile `nim c recall.nim` inside the extracted ZIP. On Windows, run `.\\recall.exe all 10`, then `.\\recall.exe review`. On other platforms use `./recall`. Use `:show` to mark a miss, `:context` for earlier bindings and `:quit` to finish. Only missed card IDs are saved locally. '+page(layout['shuffle'],'All commands'),
             '- **Results:** fill in the right-hand side of each library assertion. The bindings on a sheet carry forward.',
             '- **Repairs:** correct each rejected line before revealing the rule. The kit’s `repair.md` links each prompt to a full `.nim` file and its corrected version.',
             '- **Mixed:** choose a five-question round. Each blank comes from a different part of the guide. The kit has `mixed.md` and `mixed-key.md` for offline practice.',
@@ -54,4 +55,5 @@ if __name__ == '__main__':
     subprocess.run(['typst','compile',EDITION+'.typ'],cwd=ROOT,check=True)
     audit.check_book(sheets)
     audit.check_site(sheets)
+    audit.check_recall()
     landing(sheets,layout)
