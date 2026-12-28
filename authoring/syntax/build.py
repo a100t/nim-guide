@@ -119,9 +119,11 @@ def deck(sheets):
                 yield card('result',s,i,f.code+'\n'+f.assertion(True),f.expected,f.note)
     for b in blocks.blocks():
         yield b.card()
-    for p in pairs.read_pairs():
-        for i in range(2):
-            yield p.card(i)
+    comparisons = pairs.read_pairs()
+    for spell in (False,True):
+        for p in comparisons:
+            for i in range(2):
+                yield p.card(i,spell)
 
 
 def kit(sheets):
@@ -151,8 +153,9 @@ def kit(sheets):
     yield 'cards.json', dumps(list(deck(sheets)),ensure_ascii=False,indent=1)+'\n'
     readme[2:2] = ['## Shuffled recall', '',
         'Run `nim c recall.nim` beside `cards.json`. Try `./recall gap 10` or `.\\recall.exe gap 10` on Windows.',
-        'Modes: `all`, `gap`, `line`, `result`, `fix`, `mix`, `block`, `pair`, `review`. Add a count and optionally a sheet number.',
-        'Use `./recall pair 8` to predict one side of a comparison. `:context` shows the other spelling.',
+        'Modes: `all`, `gap`, `line`, `result`, `fix`, `mix`, `block`, `pair`, `spell`, `review`. Add a count and optionally a sheet number.',
+        'Use `./recall pair 8` to predict results or `./recall spell 8` to write the corresponding syntax. `:context` shows the other version.',
+        'In `pairs/spell/p01.nim` replace the two blanks with syntax that makes the assertions pass. Run `nim c -r pairs/spell/p01.nim`.',
         'In `pairs/work/p01.nim` fill both blanks and run `nim c -r pairs/work/p01.nim`. Each block starts fresh.',
         'Compare `pairs/answer/p01.nim`. Run all 64 assertions with `nim c -r pairs/run.nim`.',
         'Use `./recall block 3` for multiline practice. Keep two spaces per indentation level.',
@@ -277,7 +280,7 @@ def round_html(prefix, heading, groups, instruction, names=None):
 
 def drill_directory(sheets):
     parts = ['<div id="drills"><h2>Drill index</h2>',
-             '<div class="start">'+link('pairs','Pairs')+link('fix','Repairs')+link('mix','Mixed')+link('blocks','Blocks')+link('shuffle','Shuffle')+'</div>',
+             '<div class="start">'+link('pairs','Predict pairs')+link('spell','Spell pairs')+link('fix','Repairs')+link('mix','Mixed')+link('blocks','Blocks')+link('shuffle','Shuffle')+'</div>',
              '<p class="guide">Choose a mode, then a topic. Next stays in the same mode. Results covers library sheets.</p>',
              '<div class="modes" role="group" aria-label="Drill mode">']
     for m in MODES[1:]:
@@ -310,24 +313,33 @@ def block_html(items):
     return '\n'.join(out)
 
 
-def pairs_html(items):
-    parts = ['<h2 id="pairs">Change one spelling</h2><p>Each side starts fresh. Predict both results, then reveal the rule.</p><div class="rounds">']
-    parts.extend(link(p.name,f'{p.number:02} · {p.title}') for p in items)
+def pairs_html(items,spell=False):
+    prefix = 'write-' if spell else ''
+    directory = 'spell' if spell else 'pairs'
+    action = 'Write the syntax' if spell else 'Predict the result'
+    parts = [f'<h2 id="{directory}">{action}</h2><p>Each side starts fresh. Fill both blanks before checking the answer.</p><div class="rounds">']
+    parts.extend(link(prefix+p.name,f'{p.number:02} · {p.title}') for p in items)
     parts.append('</div>')
     for p in items:
-        parts.append(f'<form class="round duo" id="{p.name}" autocomplete="off"><small>Pair {p.number:02}</small><h2>{escape(p.title)}</h2>')
+        identity = prefix+p.name
+        parts.append(f'<form class="round duo" id="{identity}" autocomplete="off"><small>{action} / {p.number:02}</small><h2>{escape(p.title)}</h2>')
         if p.imports:
             parts.append(code(p.imports))
-        parts.append('<p>Start each version from the top. Enter the right-hand sides in Nim syntax.</p>')
+        parts.append('<p>'+escape(p.prompt if spell else 'Enter both missing values in Nim syntax. The highlight shows what changed.')+'</p>')
         parts.append('<label class="blind"><input type="checkbox"> Hide feedback until I finish</label>')
         for i, letter in enumerate('AB'):
-            left, right = p.listing(i,marker='«»').split('«»')
-            sample = escape(left)+'<mark>'+escape(p.choices[i])+'</mark>'+escape(right)
-            parts.append(f'<section class="practice"><b>{letter}</b><pre>{sample}</pre>'+field(p.values[i],p.name+letter,'Missing value')+'</section>')
-        answer = code(f'A: {p.values[0]}\nB: {p.values[1]}')+explanation(p.reason)+link(f's{p.sheet}',f'Review sheet {p.sheet:02} →')
-        parts.append(reveal('answer-'+p.name,'solution','Both results and why',answer))
-        nxt = link(items[p.number].name,'Next pair →') if p.number<len(items) else link('drills','Finish')
-        parts.append('<footer>'+link('pairs','All pairs')+'<button type="reset">Reset pair</button>'+nxt+'</footer></form>')
+            left, right = p.listing(i,hide=not spell,marker='«»').split('«»')
+            sample = escape(left)+'<mark>'+escape(GAP if spell else p.choices[i])+'</mark>'+escape(right)
+            expected = p.choices[i] if spell else p.values[i]
+            parts.append(f'<section class="practice"><b>{letter}</b><pre>{sample}</pre>'+field(expected,identity+letter,'Missing syntax' if spell else 'Missing value')+'</section>')
+        if spell:
+            parts.append(reveal('options-'+identity,'solution','Two possible spellings',code('\n'.join(sorted(p.choices)))))
+        answer = ''.join(f'<h3>{letter}</h3>'+code(p.listing(i,False)) for i,letter in enumerate('AB'))
+        answer += explanation(p.reason)+link(f's{p.sheet}',f'Review sheet {p.sheet:02} →')
+        parts.append(reveal('answer-'+identity,'solution','Both results and why',answer))
+        parts.append(link(p.name,'Predict these results →') if spell else link('write-'+p.name,'Write these forms →'))
+        nxt = link(prefix+items[p.number].name,'Next pair →') if p.number<len(items) else link('drills','Finish')
+        parts.append('<footer>'+link(directory,'All pairs')+'<button type="reset">Reset pair</button>'+nxt+'</footer></form>')
     return '\n'.join(parts)
 
 
@@ -403,7 +415,9 @@ def html(sheets):
     out.append('<div class="extra-drills">'+round_html('mix','Mixed recall',list(mixes.values()),'Fill each blank independently.',list(mixes))+'</div>')
     out.extend(sheet_html(s,routes,repair_links) for s in sheets)
     out.append('<div class="extra-drills">'+block_html(blocks.blocks())+'</div>')
-    out.append('<div class="extra-drills">'+pairs_html(pairs.read_pairs())+'</div>')
+    comparisons = pairs.read_pairs()
+    for spell in (False,True):
+        out.append('<div class="extra-drills">'+pairs_html(comparisons,spell)+'</div>')
     out.append('<h2 id="marks">Symbols</h2>')
     for name, entries in marks(sheets):
         out.append(f'<h3>{escape(name)}</h3>')
@@ -462,7 +476,8 @@ def book(sheets):
     comparisons = pairs.read_pairs()
     pair_index = solutions+len(units)
     pair_answers = pair_index+len(comparisons)+1
-    shuffle = pair_answers+len(comparisons)
+    spell_index = pair_answers+len(comparisons)
+    shuffle = spell_index+1+len(comparisons)
     pages = shuffle
     out = [f'#set document(title: "Nim {VERSION} · Syntax", date: none)',
            f'#let version = "{VERSION}"\n#let edition = "{EDITION}"',
@@ -523,6 +538,7 @@ def book(sheets):
         tag(mix,f'Mixed recall  ·  {len(mixes)} rounds',True)
         tag(constructs,f'Blocks  ·  {len(units)} complete constructs',True)
         tag(pair_index,f'Pairs  ·  {len(comparisons)} spelling contrasts',True)
+        tag(spell_index,'Spell  ·  write the syntax from the result',True)
         tag(shuffle,'Shuffle and revisit misses  ·  local trainer',True)
         end()
         for groups in directories:
@@ -669,24 +685,39 @@ def book(sheets):
     for p in comparisons:
         tag(pair_index+p.number, f'{p.number:02}   {p.title}')
     end()
-    for show in (False,True):
+    for stage in ('Predict','Answer','Spell'):
+        show = stage == 'Answer'
+        spell = stage == 'Spell'
+        if spell:
+            begin('Drills','Write the syntax')
+            assert page == spell_index
+            out.append('#text("Use each required value to reconstruct the missing syntax. Write both versions before checking.")')
+            for p in comparisons:
+                tag(spell_index+p.number, f'{p.number:02}   {p.title}')
+            end()
         for p in comparisons:
-            begin(f'Pair {p.number:02}   /   '+('Answer' if show else 'Predict'),p.title)
+            begin(f'Pair {p.number:02}   /   {stage}',p.title)
             if p.imports:
                 out.append(f'#listing({q(p.imports)})')
-            if not show:
+            if spell:
+                out.append(f'#text({q(p.prompt)})')
+            elif not show:
                 out.append('#text("Each version starts fresh. Write the two missing right-hand sides before checking.")')
             for i,label in enumerate('AB'):
                 out.append(f'#bar("{label}")')
-                out.append(f'#listing({q(p.listing(i,hide=not show))})')
+                snippet = p.listing(i,False) if show else p.exercise(i,spell)
+                out.append(f'#listing({q(snippet)})')
             if show:
                 out.append(printed_note(p.reason)+'\n')
                 tag(start+p.sheet-1, f'Review  ·  {sheets[p.sheet-1].title}')
-                tag(pair_index+p.number,'Try again')
-                if p.number<len(comparisons): tag(pair_index+p.number+1,'Next pair',True)
+                tag(pair_index+p.number,'Predict again')
+                tag(spell_index+p.number,'Write the syntax')
+                if p.number<len(comparisons):
+                    tag(pair_index+p.number+1,'Next prediction',True)
+                    tag(spell_index+p.number+1,'Next spelling',True)
             else:
                 tag(pair_answers+p.number-1,'Compare the results',True)
-            tag(pair_index,'All pairs')
+            tag(spell_index if spell else pair_index,'All pairs')
             end()
     begin('Offline practice','Shuffle and review')
     out.append('#text("From the extracted ZIP, compile beside cards.json. On Windows replace ./recall with .\\\\recall.exe.")')
@@ -696,6 +727,7 @@ def book(sheets):
         ('./recall line 5 37','Write five full lines from sheet 37. Other modes: gap, result, fix and mix.'),
         ('./recall block 3','Write three complete constructs. Keep leading spaces. A retry identifies the line and character.'),
         ('./recall pair 8','Predict one result at a time. Use :context for the contrasting spelling.'),
+        ('./recall spell 8','Work backward from the result. If you supply the other spelling, a hint points you back to the distinction.'),
         ('./recall exam 20','Try 20 mixed blanks with no hints or retries. Type :show to skip a prompt. Check corrections after the score and use review to retry misses.'),
         (':context','Show earlier declarations from this sheet. Return to the same question.'),
         (':show','Reveal the answer and record a miss. For a typo, use the first differing character to retry once. The first attempt determines your score.'),
@@ -710,7 +742,7 @@ def book(sheets):
     (ROOT/(EDITION+'.typ')).write_text('\n'.join(out)+'\n', encoding='utf8',newline='\n')
     print('Forms',start,'drills',practice,'symbols',compare,'index',lookup,'library',directory,'results',results,'lines',lines,'pages',pages)
     return dict(syntax=2, drills=drill_index, forms=start, gaps=practice, symbols=compare, index=lookup, library=directory,
-                results=results, lines=lines, repairs=fix, mixed=mix, blocks=constructs, pairs=pair_index, shuffle=shuffle, pages=pages)
+                results=results, lines=lines, repairs=fix, mixed=mix, blocks=constructs, pairs=pair_index, spell=spell_index, shuffle=shuffle, pages=pages)
 
 
 if __name__ == '__main__':

@@ -12,6 +12,7 @@ class Pair:
     number: int
     sheet: int
     title: str
+    prompt: str
     imports: str
     pattern: str
     choices: tuple[str, str]
@@ -32,27 +33,37 @@ class Pair:
         assertion = f'doAssert ({expr}) == ({GAP if hide else self.values[i]})'
         return '\n'.join(filter(None, (before, assertion)))
 
-    def source(self, hide):
+    def exercise(self, i, spell):
+        return self.listing(i,False,GAP) if spell else self.listing(i)
+
+    def source(self, hide, spell=False):
         parts = [f'# {self.number:02} / {self.title}']
+        if spell:
+            parts.append('# '+self.prompt)
         if self.imports:
             parts.append(self.imports)
         for i in range(2):
-            parts.append(f'block:  # {"AB"[i]}\n'+indent(self.listing(i,hide),'  '))
+            body = self.exercise(i,spell) if hide else self.listing(i,False)
+            parts.append(f'block:  # {"AB"[i]}\n'+indent(body,'  '))
         return '\n\n'.join(parts)+'\n'
 
-    def card(self, i):
+    def card(self, i, spell=False):
         label = 'AB'[i]
-        question = '\n'.join(filter(None, (f'{self.title} / {label} · Fill the right-hand side.',
-                                          self.imports, self.listing(i))))
-        return dict(id=f'pair:{self.number:02}.{label}', sheet=self.sheet, mode='pair',
-                    question=question, key=self.values[i], note=f'A: {self.values[0]}    B: {self.values[1]}\n{self.reason}',
-                    context='Compare with the other spelling:\n'+self.listing(1-i))
+        mode,keys = ('spell',self.choices) if spell else ('pair',self.values)
+        prompt = self.prompt if spell else 'Fill the right-hand side.'
+        question = '\n'.join(filter(None, (f'{self.title} / {label} · {prompt}',
+                                          self.imports, self.exercise(i,spell))))
+        return dict(id=f'{mode}:{self.number:02}.{label}', sheet=self.sheet, mode=mode,
+                    question=question, key=keys[i], opposite=keys[1-i],
+                    note=f'A: {self.choices[0]} gives {self.values[0]}\nB: {self.choices[1]} gives {self.values[1]}\n{self.reason}',
+                    context='Compare with the other version:\n'+self.exercise(1-i,spell))
 
 
 def read_pairs():
     pairs = []
     for n, raw in enumerate((HERE/'pairs.txt').read_text(encoding='utf8').strip().split('\n\n'),1):
-        header, body = raw.split('\n',1)
+        header, prompt, body = raw.split('\n',2)
+        assert prompt.startswith('? '), header
         sheet,title = header.removeprefix('@@ ').split(' | ')
         program, result, reason = body.rsplit('\n',2)
         imports = ''
@@ -63,10 +74,11 @@ def read_pairs():
         a,b = program.split('«')[1].split('»')[0].split('¦')
         x,y = result[3:].split(' | ')
         assert a!=b and x!=y and reason.count('`')%2==0, title
-        pair = Pair(n,int(sheet),title,imports,program,(a,b),(x,y),reason)
+        pair = Pair(n,int(sheet),title,prompt[2:],imports,program,(a,b),(x,y),reason)
         for i in range(2):
             assert max(map(len,pair.listing(i,False).splitlines())) <= 52, title
             assert pair.listing(i).replace(GAP,pair.values[i]) == pair.listing(i,False)
+            assert pair.exercise(i,True).replace(GAP,pair.choices[i]) == pair.listing(i,False)
         pairs.append(pair)
     return pairs
 
@@ -74,6 +86,7 @@ def read_pairs():
 def kit(items):
     for item in items:
         yield f'pairs/work/{item.name}.nim',item.source(True)
+        yield f'pairs/spell/{item.name}.nim',item.source(True,True)
         yield f'pairs/answer/{item.name}.nim',item.source(False)
     yield 'pairs/run.nim','{.warning[UnusedImport]: off.}\n'+''.join(
         f'import answer/{p.name}\n' for p in items)

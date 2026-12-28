@@ -36,6 +36,12 @@ The v20 PDF starts forms on p. 13, gaps on p. 145, symbols on p. 277, A–Z on p
 
 All 132 sheets include revised explanations. The 24 block answers have a `> ` line after the header that explains why the code passes its check. Keep this text out of the prompt, indentation hint and starter file. The PDF and browser audits compare the rendered notes with their authoring inputs. `mix.txt` and `marks.txt` now point at the prefix parser, interpolation and Unicode sheets in their actual order (64, 65, 66).
 
+## Editions 23 and 24 · syntax pairs
+
+`pairs.txt` defines two working versions of each fragment. The header identifies a related sheet, `?` introduces the reverse prompt, `«left¦right»` marks the single changed span, `=>` gives the expression to observe and `==` supplies two distinct expected values. End with a short explanation tracing both paths. The variants run in independent scopes. Keep the checked condition observable and deterministic, including when the same numeric result would otherwise hide a difference in mutation or evaluation count.
+
+`pairs.py` generates the answer, prediction and spelling files. Both practice directions reconstruct the same Nim listing. The release with `--nim` compiles and runs `pairs/run.nim`. The reader and native deck share the same answer keys. In the CLI, `pair` asks for an expression's result and `spell` asks for syntax; the opposite side's key triggers a contrast-specific hint. Keep IDs stable when adding more pairs. Both directories belong only to Drills.
+
 ## Check and build from the repository root
 
 ```sh

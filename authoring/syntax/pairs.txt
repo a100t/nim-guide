@@ -1,4 +1,5 @@
 @@ 16 | Index or first component?
+? Bind a and b in that order. Decide whether they should receive an index and item or two tuple fields.
 let ts = [(4, 7), (9, 2)]
 var xs: seq[int]
 for «a, b¦(a, b)» in ts: xs.add a
@@ -7,6 +8,7 @@ for «a, b¦(a, b)» in ts: xs.add a
 Without parentheses the two names request `pairs(ts)`. The first `a` is the index `0` and `b` is the entire tuple `(4, 7)`. Parentheses make one pattern, so the first `a` is now `4`. The second pass follows the same rule.
 
 @@ 22 | Where does the slice stop?
+? Supply only the range operator. Both versions use the same end-relative index.
 let xs = @[4, 7, 9, 2]
 let part = xs[1 «..¦..<» ^1]
 => part
@@ -14,6 +16,7 @@ let part = xs[1 «..¦..<» ^1]
 Resolve `^1` before deciding what the range includes. It denotes index `3`. Both slices start at `1`, but `..` includes position `3` and `..<` stops just before it. Only the last element changes.
 
 @@ 17 | Skip or leave?
+? Write one loop-control keyword. Check whether the final 7 should reach the addition.
 var total = 0
 for x in [2, 0, 7]:
   if x == 0: «continue¦break»
@@ -23,6 +26,7 @@ for x in [2, 0, 7]:
 Both versions add `2` before reaching zero. `continue` requests another item, so `7` also contributes. `break` leaves the loop immediately. The difference is whether execution ever reaches the next iteration.
 
 @@ 15 | A range of length zero?
+? Choose the range operator by counting visits when the bounds are equal.
 var visits = 0
 for i in 2 «..¦..<» 2: inc visits
 => visits
@@ -30,6 +34,7 @@ for i in 2 «..¦..<» 2: inc visits
 An inclusive range visits its starting point even when it is also the end. The half-open range requires the current value to be strictly below the end. With two equal bounds, that condition fails before the first iteration.
 
 @@ 7 | Rounding below zero
+? Use -7 and 3, in that order. Write the built-in infix quotient or the floor-division call.
 import std/math
 let n = «-7 div 3¦floorDiv(-7, 3)»
 => n
@@ -37,6 +42,7 @@ let n = «-7 div 3¦floorDiv(-7, 3)»
 The exact quotient lies between `-3` and `-2`. Integer `div` discards the fraction toward zero. `floorDiv` takes the lower integer. Positive inputs alone would miss this distinction.
 
 @@ 82 | Which remainder?
+? Use -7 and 3. Write the built-in infix remainder or the floor-remainder call.
 import std/math
 let n = «-7 mod 3¦floorMod(-7, 3)»
 => n
@@ -44,6 +50,7 @@ let n = «-7 mod 3¦floorMod(-7, 3)»
 Check by rebuilding the dividend. Truncating division gives `(-2 * 3) - 1 = -7`; floor division gives `(-3 * 3) + 2 = -7`. The remainder changes to compensate for the different quotient.
 
 @@ 8 | Where does not stop?
+? Use not, a, and, b in that order. Add parentheses only if the negation must cover both operands.
 let a = false
 let b = false
 => «not a and b¦not (a and b)»
@@ -51,6 +58,7 @@ let b = false
 In A, `not` acts on `a` first. That leaves `true and false`. In B, the parentheses make `a and b` one operand, so `not` flips the entire false result to true.
 
 @@ 90 | Which operand is doubled?
+? Subtract b from a or double b before subtracting it. Use a single dot call to twice without call parentheses.
 func twice(x: int): int = x * 2
 let a = 8
 let b = 3
@@ -59,6 +67,7 @@ let b = 3
 The receiver is the expression immediately to the left of the dot. A passes `b`, giving `8 - 6`. B passes the parenthesized difference, giving `twice(5)`. The routine itself is identical.
 
 @@ 109 | Capacity or length?
+? Choose the constructor name. Count how many elements must already exist before the append.
 var xs = «newSeqOfCap¦newSeq»[int](3)
 xs.add 7
 => xs
@@ -66,6 +75,7 @@ xs.add 7
 The capacity constructor creates room for three integers but no elements. The length constructor creates three actual zeros. Both calls to `add` append at the old length: index `0` in A and `3` in B.
 
 @@ 110 | Which element fills the hole?
+? Supply just the removal procedure name. Look at the order of the surviving elements.
 var xs = @[4, 7, 9, 2]
 xs.«delete¦del»(1)
 => xs
@@ -73,6 +83,7 @@ xs.«delete¦del»(1)
 Both calls remove `7`. `delete` shifts `9` and `2` left in order. `del` puts the old last item `2` directly in the open slot. Checking only the length would miss the different order.
 
 @@ 112 | Value or alias?
+? Supply the object type header after the equals sign. Decide how many independent n fields the result needs.
 type Cell = «object¦ref object»
   n: int
 let a = Cell(n: 2)
@@ -83,6 +94,7 @@ inc b.n
 With `object`, assignment copies the integer field. With `ref object`, assignment copies the reference and both names lead to the same field. The `let` on `a` prevents rebinding it; it does not freeze a referenced object.
 
 @@ 26 | Which value leaves the procedure?
+? Leave the procedure immediately. Use a bare exit or give it the parameter n explicitly.
 func f(n: int): int =
   result = 4
   if n < 0: «return¦return n»
@@ -92,6 +104,7 @@ func f(n: int): int =
 The first assignment has already set `result` to `4`. A bare `return` keeps it. `return n` supplies a replacement, `-2`. Both forms leave before the addition on the last line.
 
 @@ 50 | Is the argument evaluated twice?
+? Supply only the declaration keyword. Choose between a procedure and a template using the number of calls to tick.
 var n = 0
 proc tick(): int =
   inc n
@@ -103,18 +116,21 @@ let y = twice(tick())
 A procedure receives the result of one call, so both reads of `x` see `1`. A template substitutes the expression in both positions. Two calls advance the counter to `2` and the addition combines `1` and `2`.
 
 @@ 119 | Expression or evaluated value?
+? Give the built-in name or prefix operator that produces the requested text. The parentheses are supplied.
 let s = «astToStr¦$»(1 + 2)
 => s
 == "1 + 2" | "3"
 `astToStr` sees the addition as a syntax tree. The returned text still contains the plus sign. The dollar operator receives the value of the expression instead: add first, then turn `3` into text.
 
 @@ 19 | A comma changes the type
+? Write 7 in parentheses. Decide whether it needs a trailing comma from the type test.
 let t = «(7)¦(7,)»
 => t is int
 == true | false
 Parentheses alone group the expression `7`. A comma produces a one-element tuple. `t is int` checks the whole type, so in B only `t[0]` has the integer type.
 
 @@ 88 | Strict or inclusive subset?
+? Write the comparison beginning with a less-than sign. The sets have identical members.
 let a = {'a', 'b'}
 let b = {'b', 'a'}
 => a «<¦<=» b
@@ -122,6 +138,7 @@ let b = {'b', 'a'}
 Reordering a set literal does not change its members. The two sets are equal, so every member of `a` is in `b`. The strict comparison additionally needs at least one member that belongs only to `b`.
 
 @@ 61 | Two spaces between letters
+? Use a dot call with parentheses. For a literal separator, pass a single space as a char.
 import std/strutils
 let s = "a  b"
 let xs = s.«split(' ')¦splitWhitespace()»
@@ -130,6 +147,7 @@ let xs = s.«split(' ')¦splitWhitespace()»
 Two literal spaces mean two cuts. The first spelling therefore keeps the empty field between them. The second sees one run of whitespace and returns just the words `a` and `b`.
 
 @@ 62 | First or last delimiter?
+? Supply only the search routine name. Decide which colon must precede the returned substring.
 import std/strutils
 let s = "a:b:c"
 let i = s.«find¦rfind»(':')
@@ -138,6 +156,7 @@ let i = s.«find¦rfind»(':')
 The two colons have byte indices `1` and `3`. Adding one skips the selected colon. A starts the substring at byte `2`, while B starts at byte `4`.
 
 @@ 64 | Match a prefix or the whole string?
+? Write the quoted integer pattern. Add an end marker only when the match must consume the whole input.
 import std/strscans
 var n: int
 let ok = scanf("42x", «"$i"¦"$i$."», n)
@@ -146,6 +165,7 @@ let ok = scanf("42x", «"$i"¦"$i$."», n)
 Both patterns can consume the leading digits. A finishes immediately. In B the final `$.` still has to match the end of input, but the letter `x` remains. Check the boolean before using the capture.
 
 @@ 66 | Bytes or code points?
+? Use a parameterless dot expression. Supply the property name without parentheses.
 import std/unicode
 let s = "aλb"
 => s.«len¦runeLen»
@@ -153,6 +173,7 @@ let s = "aλb"
 The outer letters cost one byte each and lambda costs two. `len` counts all four bytes. `runeLen` counts the three decoded code points. Neither operation measures screen width.
 
 @@ 68 | Copy or edit the source?
+? Double it with it * 2. Either discard the mapped copy or update xs in place. Use dot syntax with parentheses.
 import std/sequtils
 var xs = @[2, 3]
 «discard xs.mapIt(it * 2)¦xs.applyIt(it * 2)»
@@ -161,6 +182,7 @@ var xs = @[2, 3]
 `mapIt` returns a second sequence containing the doubled elements. A discards it, leaving the original alone. `applyIt` assigns each computed value to its source slot. Both calculations double the numbers; only B changes `xs`.
 
 @@ 70 | Descending or reversed?
+? Use a dot call with parentheses. Supply Descending as a positional argument only when sorting.
 import std/algorithm
 let xs = @[3, 1, 2]
 let ys = xs.«sorted(Descending)¦reversed()»
@@ -169,6 +191,7 @@ let ys = xs.«sorted(Descending)¦reversed()»
 Descending order compares values, so the maximum comes first. Reversal reads the original positions backward, so the last item comes first. An already ascending input would give the same result for both calls.
 
 @@ 71 | Either end of a duplicate run
+? Write just the boundary search name. Check whether the requested index points to the first three or just past the last one.
 import std/algorithm
 let xs = [1, 3, 3, 7]
 => xs.«lowerBound¦upperBound»(3)
@@ -176,6 +199,7 @@ let xs = [1, 3, 3, 7]
 The first position at least `3` is index `1`. The first position strictly greater than `3` is index `3`. The distance between the two boundaries counts the two matching elements.
 
 @@ 103 | Same order, different grouping
+? Choose the folding template name by grouping the subtraction on paper.
 import std/sequtils
 let xs = @[8, 3, 1]
 => xs.«foldl¦foldr»(a - b)
@@ -183,6 +207,7 @@ let xs = @[8, 3, 1]
 The left fold first computes `8 - 3`, then subtracts `1` from `5`. The right fold computes `3 - 1` first and subtracts that `2` from `8`. No element has changed position.
 
 @@ 74 | Does a missing key appear?
+? Supply a method name. Decide whether the table must contain a new slot after the lookup.
 import std/tables
 var t = initTable[string, int]()
 discard t.«getOrDefault¦mgetOrPut»("x", 5)
@@ -191,6 +216,7 @@ discard t.«getOrDefault¦mgetOrPut»("x", 5)
 Both expressions can supply `5`, which is why observing the returned value alone would miss the effect. A reads a fallback. B creates a slot and initializes it with `5`, so the length changes.
 
 @@ 76 | Membership before or after insertion
+? Supply the membership test name. Compare the old presence flag with the new length.
 import std/sets
 var s = initHashSet[int]()
 let had = s.«contains¦containsOrIncl»(4)
@@ -199,6 +225,7 @@ let had = s.«contains¦containsOrIncl»(4)
 Both calls report that `4` was absent. Only `containsOrIncl` inserts the missing value. The first component describes the past; the second describes the set after the call.
 
 @@ 77 | Which end is consumed?
+? Write just the removal method. The first tuple element is the removed item; the second is the new front.
 import std/deques
 var q = [3, 1, 7].toDeque
 let x = q.«popFirst¦popLast»()
@@ -207,6 +234,7 @@ let x = q.«popFirst¦popLast»()
 The initial front is `3` and the back is `7`. Removing the front exposes `1` as the next item. Removing the back leaves the old front untouched. In both cases two items remain.
 
 @@ 78 | Does the new minimum stay?
+? Use the heap method name in lowercase. Work out which value must be left at the root.
 import std/heapqueue
 var h = [2, 5, 4].toHeapQueue
 let x = h.«pushpop¦replace»(0)
@@ -215,6 +243,7 @@ let x = h.«pushpop¦replace»(0)
 In A, the incoming `0` participates in selecting the minimum and is immediately returned. In B, `2` leaves first and then `0` enters. The tuple records the returned value followed by the new minimum.
 
 @@ 79 | Present zero or missing value?
+? Construct the option with a single call. Pass either 0 as a payload or int as a type.
 import std/options
 let a = «some(0)¦none(int)»
 => a.get(7)
@@ -222,6 +251,7 @@ let a = «some(0)¦none(int)»
 The fallback is selected by absence. `some(0)` carries an integer, so the zero survives. `none(int)` carries no payload and the same call supplies `7` instead.
 
 @@ 98 | Reuse a matching character?
+? Set the boolean option. Decide whether the second match may share the middle letter with the first.
 import std/strutils
 let s = "aaa"
 let n = s.count("aa", overlapping = «false¦true»)
@@ -230,6 +260,7 @@ let n = s.count("aa", overlapping = «false¦true»)
 The first match uses positions `0` and `1`. With no overlap, the search resumes at `2`, leaving just one character. With overlap it can start again at `1`, finding a second match through `2`.
 
 @@ 123 | One pass or two?
+? Use one multiReplace with tuple arguments or chain two replace calls. Replace a with b, then b with c, using double quotes.
 import std/strutils
 let s = "ab"
 let t = s.«multiReplace(("a", "b"), ("b", "c"))¦replace("a", "b").replace("b", "c")»
@@ -238,6 +269,7 @@ let t = s.«multiReplace(("a", "b"), ("b", "c"))¦replace("a", "b").replace("b",
 In A, each original character contributes to the result once. In B, the first pass makes `"bb"`. That becomes the input to the second pass, which changes both letters to `c`.
 
 @@ 128 | Shift or rotate?
+? Move x left by one bit. Use an infix shift or a dot call to rotateLeftBits.
 import std/bitops
 let x = 0x81'u8
 let y = «x shl 1¦x.rotateLeftBits(1)»

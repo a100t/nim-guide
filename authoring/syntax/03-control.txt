@@ -1,13 +1,13 @@
 Control flow
 @@ Branches as values | if · elif · else · if expression · when
-? Start a statement branch testing n below zero. | A colon ends the condition. The body starts one indentation level deeper.
+? Start a statement branch testing n below zero. | The condition ends at `:`. Indentation tells Nim which statements depend on it. With `n = 3` the body is skipped; with `n = -3` the assignment would change it to positive `3`.
 var n = 3
 «if n < 0:»
   n = -n
 ? Add a second condition for zero to this branch. | Align `elif` with `if` to make them one chain. Here `n` starts at `3`, so the first arm increments it to `4` and the second test never runs. A second `if` would run a fresh test.
 if n > 0: inc n
 «elif» n == 0: n = 1
-? Add an unconditional final arm. | else takes a colon without a condition.
+? Add an unconditional final arm. | An `else` needs no condition of its own. The previous increment left `n` at `4`, so the test `n < 2` fails and `dec n` brings it back to `3`.
 if n < 2: n = 2
 «else:» dec n
 ? Bind a to 1 for positive n and 0 otherwise. | Everything after `=` supplies one value. Only the selected arm runs, but both arms must give `a` a compatible type. Without `else`, what value would `a` get when `n` is zero?
@@ -29,7 +29,7 @@ else: discard
 case n
 of «0, 2»: discard
 else: discard
-? Match all integers from 1 through 4. | Both endpoints of a double-dot label are included.
+? Match all integers from 1 through 4. | The range `1..4` covers `1`, `2`, `3` and `4`. A later arm for `2` would overlap this one. Unlike an ordered chain of conditions, the labels of a `case` have to be disjoint.
 case n
 of «1..4»: discard
 else: discard
@@ -52,7 +52,7 @@ for i in «0 ..< 3»: discard
 for i in «countup(1, 7, 2)»: discard
 ? Step downward from 7 through 1 by 2. | `countdown` determines the direction. The positive `2` is how much to subtract each time, giving `7, 5, 3, 1`. A plain `7..1` range would perform no iterations.
 for i in «countdown(7, 1, 2)»: discard
-? Repeat while n is nonzero. | The condition is a bool. There is no implicit integer truth test.
+? Repeat while n is nonzero. | At the top of each pass `n != 0` produces a boolean. `dec n` moves the value from `3` to `2`, `1` and finally `0`. The next test is false. Writing only `while n:` would supply an integer instead of a boolean.
 var n = 3
 «while n != 0:»
   dec n
@@ -99,7 +99,7 @@ proc fail() =
 ? Catch ValueError and bind the exception as e. | `ValueError` selects which errors to catch. `as e` gives this particular exception a local name. Reading `e.msg` retrieves the `"x"` passed to `newException` above.
 try: fail()
 «except ValueError as e:» echo e.msg
-? Catch either ValueError or IOError with one arm. | Separate exception types by a comma.
+? Catch either ValueError or IOError with one arm. | The comma means either type enters the same handler. Here `fail()` raises `ValueError`, so the handler runs and `discard` does nothing. An exception outside both listed types would continue looking for a handler.
 try: fail()
 except «ValueError, IOError»: discard
 ? Add the arm that runs when leaving the try. | finally aligns with try; it takes no exception type.

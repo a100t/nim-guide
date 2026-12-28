@@ -6,12 +6,13 @@ from std/unicode import toRunes
 const
   bank = staticRead("cards.json")
   header = "Nim syntax practice / @EDITION@"
-  usage = """recall [all|gap|line|result|fix|mix|block|pair|exam|review] [count] [sheet]
+  usage = """recall [all|gap|line|result|fix|mix|block|pair|spell|exam|review] [count] [sheet]
   recall gap 10        ten gaps, shuffled without replacement
   recall line 5 37     the five whole lines on sheet 37
   recall result 5 68   five result expressions on sheet 68
   recall block 3       write three complete constructs, retaining indentation
-  recall pair 8        predict a result; :context shows the other spelling
+  recall pair 8        predict a result; :context shows the other version
+  recall spell 8       reconstruct syntax from the required result
   recall exam 20       mixed blanks, no retries, corrections after the score
   recall review        up to ten previous misses
   recall status        list the IDs waiting for review
@@ -116,7 +117,7 @@ proc run() =
   if mode == "carry" and args.len == 2:
     carry(args[1], path, cards, missed)
     return
-  if args.len > 3 or mode notin ["all", "gap", "line", "result", "fix", "mix", "block", "pair", "exam", "review"]:
+  if args.len > 3 or mode notin ["all", "gap", "line", "result", "fix", "mix", "block", "pair", "spell", "exam", "review"]:
     quit(usage, 2)
   let limit = if args.len > 1: positive(args[1]) else: 10
   let sheet = if args.len > 2: positive(args[2]) else: 0
@@ -167,7 +168,10 @@ proc run() =
       continue
     if reply != key:
       if reply != ":show":
-        echo hint(reply, key)
+        if item.hasKey("opposite") and reply == item["opposite"].getStr:
+          echo "That matches the other version. Compare the two forms with :context."
+        else:
+          echo hint(reply, key)
         let retry = readReply(item, "Retry > ")
         if retry == key:
           echo "Corrected. Kept for a first-try review."

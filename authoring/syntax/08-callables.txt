@@ -6,7 +6,7 @@ type F = «proc(x: int): int»
 let f: F = «proc(x: int): int = x + 1»
 ? Invoke f with 3. | A procedure value has the same call syntax as a named procedure.
 let n = «f(3)»
-? Declare a procedure type allowing a captured environment explicitly. | The calling convention pragma belongs after the return type.
+? Declare a procedure type allowing a captured environment explicitly. | A closure can carry a reference to variables from its enclosing procedure. In `proc(): int`, the empty parentheses mean the caller supplies no arguments. The callable can still obtain values from its captured environment.
 type C = proc(): int «{.closure.}»
 ? Require the non-closure Nim calling convention. | nimcall describes the calling convention of an ordinary top-level Nim procedure.
 type P = proc(): int «{.nimcall.}»
@@ -47,7 +47,7 @@ import «std/sugar»
 type F = int «->» int
 ? Define a typed lambda incrementing x. | The fat arrow introduces the body of a procedure value.
 let incOne: F = (x: int) «=>» x + 1
-? Give the lambda two typed inputs of type int. | Enclose multiple parameters in a single pair of parentheses.
+? Give the lambda two typed inputs of type int. | Everything inside the parentheses describes the inputs. The expression after `=>` computes the result. For `sum(3, 4)`, `x` is `3` and `y` is `4`, so the expression yields the integer `7`.
 let sum = «(x: int, y: int)» => x + y
 ? Express a typed lambda that doubles x, naming the result type too. | Split at `=>`. Everything before it is the signature, including `-> int`. The right side is the body. Written without arrows, the same callable is `proc(x: int): int = x * 2`.
 let twice = (x: int) «-> int =>» x * 2
@@ -57,7 +57,7 @@ let twice = (x: int) «-> int =>» x * 2
 type N = «distinct int»
 ? Name the binary plus operator in a declaration. | For `N(2) + N(3)`, the parameters receive two values of type `N`. Inside the body, `int(x) + int(y)` selects ordinary integer addition. `N(...)` converts the sum back. Writing `x + y` directly would call this overload again.
 func «`+`»(x, y: N): N = N(int(x) + int(y))
-? Define unary minus with a single parameter x of type N. | The operand count distinguishes a unary operator from a binary one.
+? Define unary minus with a single parameter x of type N. | In `-N(3)` the minus has one operand, so this routine receives `N(3)` and returns `N(-3)`. Writing `N(5) - N(3)` would need a separate overload that takes two operands.
 func «`-`(x: N)»: N = N(-int(x))
 ? Define the operator that converts N to a string. | Calling `$N(4)` selects this overload. Inside it, `int(x)` produces an ordinary integer, so the next `$` selects the built-in integer formatter and returns `"4"`.
 func «`$`»(x: N): string = $int(x)
@@ -66,7 +66,7 @@ let a = «`+`(N(2), N(3))»
 ! 2 | + | An operator used as the declared name needs backticks.
 
 @@ Indexers and setters | [] operator · []= · setter · property · dot call
-? Define the indexing operator for one integer index. | Empty brackets are the quoted operator name. The index appears in the parameter list.
+? Define the indexing operator for one integer index. | In `v[1]`, the first parameter receives `v` and the second receives `1`. The body indexes `v.a`, an ordinary array. Indexing `v` itself there would invoke the very overload you are defining.
 type V = object
   a: array[2, int]
 func «`[]`»(v: V; i: int): int = v.a[i]

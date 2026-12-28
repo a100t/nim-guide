@@ -13,13 +13,13 @@ let n = «-(q + r)»
 ! 1 | // | Two slashes do not spell integer division in the system module.
 
 @@ Boolean expressions | == · != · not · and · or · xor
-? Test two integers for equality. | Double equals compares; single equals assigns.
+? Test two integers for equality. | Work from the right: `2 == 2` asks a question and produces `true`. The single `=` then binds that boolean to `a`. Two different operators can appear on the same line.
 let a = 2 «==» 2
 ? Test them for inequality. | An exclamation mark followed by equals is one token.
 let b = 2 «!=» 3
 ? Negate b and require a as well. | Group it as `a and (not b)`. Here both inputs are true, so negating `b` makes the result false. If `a` were false, `and` would skip the right operand entirely.
 let c = a «and not» b
-? Accept either a or b, including both. | Boolean or skips its right side if the left side is true.
+? Accept either a or b, including both. | Once `a` is true, no possible value of `b` can change the result. Nim skips the right side. If you put a procedure call there instead of `b`, the call would not run on that path.
 let d = a «or» b
 ? Accept exactly one of a and b. | With two true inputs, `or` gives true and `xor` gives false. They differ precisely when both inputs are true. Unlike boolean `or`, `xor` needs both values.
 let e = a «xor» b
@@ -28,9 +28,9 @@ let e = a «xor» b
 @@ Bits and shifts | shl · shr · bitwise and · bitwise or · bitwise xor
 ? Shift an unsigned byte left three bits. | The single set bit moves from position zero to position three. `00000001` becomes `00001000`, worth `8`. The left operand is a byte, so the result is still a byte.
 let a = 1'u8 «shl» 3
-? Shift a right one bit. | shr fills high bits with zero for this unsigned operand.
+? Shift a right one bit. | The byte `00001000` becomes `00000100`. Each bit moves one place to the right and a zero enters on the left. The value goes from `8` to `4`.
 let b = a «shr» 1
-? Keep the low four bits of a. | With integer operands, and is bitwise.
+? Keep the low four bits of a. | The mask `0x0F` is `00001111`. A one in the mask preserves the corresponding bit; a zero clears it. The only set bit of `a` is among the low four, so the result is still `8`.
 let c = a «and» 0x0F'u8
 ? Combine the set bits of a and b. | `a` has bit three set and `b` has bit two set. Integer `or` keeps a bit if either operand has it, so `d` is `00001100`, or `12`.
 let d = a «or» b
@@ -40,7 +40,7 @@ let e = d «xor» 1'u8
 @@ Strings and updates | $ · & · += · *= · inc
 ? Convert 12 to text using the prefix operator. | `$12` produces the string `"12"`. To format the result of a larger expression, group it: `$(1 + 2)` adds first and produces `"3"`.
 let digits = «$»12
-? Concatenate x and digits. | An ampersand joins strings.
+? Concatenate x and digits. | Both operands of `&` are strings here. It joins `"x"` and `"12"` directly, producing `"x12"` without a separator. For an integer variable `n`, write `"x" & $n` to convert it first.
 let s = "x" «&» digits
 ? Increase n by three using compound assignment. | The operator and equals sign form a single token.
 var n = 2
@@ -54,7 +54,7 @@ n «*=» 2
 @@ Grouping and layout | parentheses · continuation · semicolon · trailing comma · block expression
 ? Multiply the sum of 1 and 2 by 3. | Grouping the addition produces `3 * 3`, hence `9`. Drop the parentheses and the multiplication binds first: `1 + 6` gives `7`.
 let a = «(1 + 2)» * 3
-? Continue an addition on the next indented line. | Leave the infix operator at the end of the unfinished line.
+? Continue an addition on the next indented line. | Ending the first line with `+` tells the parser to expect another operand. The indented `2` completes that same expression. Moving the `+` to the next line would leave the first line looking complete.
 let b = 1 «+»
   2
 ? Separate two assignments on one line. | Semicolons separate statements without a newline.

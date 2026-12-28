@@ -8,7 +8,7 @@ func add(«x, y: int»): int = x + y
 proc f(s: string«;» a, b: int) = discard
 ? Give n an explicit int type and a default of 1. | The first `=` supplies the default for `n`. The second starts the function body. Calling `g()` uses `1`; calling `g(5)` supplies `5` instead.
 func g(«n: int = 1»): int = n
-? Infer the type of n from a default of 2. | An explicit type may be omitted when the default supplies it.
+? Infer the type of n from a default of 2. | The default supplies two things: a value for `h()` and a type for `n`. Nim infers `int` from `2`, so `h(4)` is valid but `h("4")` does not turn this into a string function.
 func h(«n = 2»): int = n
 ! 2 | x: y: int | Declare a group as names separated by commas before the shared colon.
 
@@ -26,7 +26,7 @@ func c(x: int): int =
 func d(x: int): int =
   if x < 0: «return»
   result = x
-? Use try as an expression returning an int. | The normal path and the matching handler each supply an expression.
+? Use try as an expression returning an int. | The last expression of `e` is the entire `try`. Here `a(1)` gives `2`, which becomes the result of `e`. If the body raised `ValueError`, the handler would supply `0` in its place.
 proc e(): int =
   «try:» a(1)
   except ValueError: 0
@@ -40,7 +40,7 @@ proc slot(x: var int): «var int» = x
 proc view(x: string): «lent string» = x
 ? Accept a string as a sink parameter. | `sink` allows a routine to take ownership of its argument. If `take(s)` is the last use of `s`, Nim can move it. If you read `s` again afterward, the call must preserve its value, which may require a copy.
 proc take(x: «sink string») = discard
-? Accept either an array or sequence of int. | The element type goes inside brackets after openArray.
+? Accept either an array or sequence of int. | `size([2, 3])` and `size(@[2, 3])` both give `2`. The caller can keep either container type. The parameter only needs a length and access to its integer elements for the duration of the call.
 func size(xs: «openArray[int]»): int = xs.len
 ! 1 | int | Without var the integer parameter cannot be incremented.
 
@@ -67,7 +67,7 @@ let b = count(«[4, 5]»)
 ? Use the dollar operator to convert arguments to strings. | The first type says what the body receives: strings. The second entry names the conversion. For `show(1, "x", true)` the integer and boolean become `"1"` and `"true"` before the body sees them.
 proc show(xs: varargs[string, «`$`»]) = discard
 show(1, "x", true)
-? Allow a call whose result is ignored. | A declaration pragma follows the result type and precedes equals.
+? Allow a call whose result is ignored. | The pragma changes what the caller may omit. Both `value()` and `let x = value()` are legal. The first throws the result away; the second binds `1` to `x`. The routine itself still returns an integer.
 proc value(): int «{.discardable.}» = 1
 value()
 
@@ -83,7 +83,7 @@ iterator pair(): (int, int) =
   «yield (1, 2)»
 ? Bind that iterator's outputs as x and y. | `pair()` explicitly names an iterator that yields a tuple. Its first and only yield gives `x = 1` and `y = 2`. With an ordinary sequence in place of `pair()`, two names would instead request index and item.
 for «x, y» in pair(): discard x + y
-? Give the iterator a resumable closure calling convention. | The closure pragma follows the element type, before the body.
+? Give the iterator a resumable closure calling convention. | The pragma sits between the element type and `=`. A closure iterator keeps its position between calls. For example, `var it = steps` saves an instance; `it()` advances it to its next yield.
 iterator steps(): int «{.closure.}» =
   yield 1
 ! 3 | return (1, 2) | An iterator produces an element with yield, not return followed by a value.

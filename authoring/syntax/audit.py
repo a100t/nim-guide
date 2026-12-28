@@ -56,16 +56,22 @@ def check_book(sheets):
     units = blocks.blocks()
     contrasts = pairs.read_pairs()
     first_pair = constructs+2+len(units)*2
-    assert pages == len(doc.get_toc()) == first_pair+2*len(contrasts)+1
+    first_spell = first_pair+2*len(contrasts)+1
+    assert pages == len(doc.get_toc()) == first_spell+len(contrasts)+1
     for i,pair in enumerate(contrasts):
         prompt = doc[first_pair+i]
         answer = doc[first_pair+i+len(contrasts)]
+        spelling = doc[first_spell+i]
+        assert answer.number in {l['page'] for l in spelling.get_links()}
+        assert spelling.number in {l['page'] for l in answer.get_links()}
+        assert compact(pair.prompt) in compact(spelling.get_text())
         assert answer.number in {link['page'] for link in prompt.get_links()}
         assert {prompt.number,start+pair.sheet-1} <= {link['page'] for link in answer.get_links()}
         assert prompt.get_text().count(GAP) == 2
         for side in range(2):
             assert compact(pair.listing(side)) in compact(prompt.get_text()),pair.title
             assert compact(pair.listing(side,False)) in compact(answer.get_text()),pair.title
+            assert compact(pair.exercise(side,True)) in compact(spelling.get_text()),pair.title
         assert compact(pair.reason.replace('`','')) in compact(answer.get_text()),pair.title
     for b in units:
         work = doc[constructs+b.number]
@@ -175,9 +181,10 @@ def check_site(sheets):
         keys.extend(b.code for b in blocks.blocks())
         contrasts = pairs.read_pairs()
         keys.extend(value for pair in contrasts for value in pair.values)
-        assert page.locator('.duo .practice pre').all_text_contents()==[p.listing(i) for p in contrasts for i in range(2)]
-        assert page.locator('.duo mark').all_text_contents()==[x for p in contrasts for x in p.choices]
-        assert page.locator('.duo .rule').all_text_contents()==[p.reason.replace('`','') for p in contrasts]
+        keys.extend(value for pair in contrasts for value in pair.choices)
+        assert page.locator('.duo .practice pre').all_text_contents()==[p.exercise(i,spell) for spell in (False,True) for p in contrasts for i in range(2)]
+        assert page.locator('.duo mark').all_text_contents()==[x for p in contrasts for x in p.choices]+[GAP]*2*len(contrasts)
+        assert page.locator('.duo .rule').all_text_contents()==[p.reason.replace('`','') for p in contrasts]*2
         assert len({c['id'] for c in bank}) == len(keys)
         assert [c['key'] for c in bank] == keys
         keys = [line for key in keys for line in key.splitlines()]
@@ -190,7 +197,7 @@ def check_site(sheets):
         assert not bad, bad
         for width in [320,360,390,820,1280]:
             page.set_viewport_size({'width':width,'height':800})
-            for mode in ('map','drills','s68','line68','result68','gap68','mix1','b01','p13','fix1'):
+            for mode in ('map','drills','s68','line68','result68','gap68','mix1','b01','p13','write-p21','fix1'):
                 page.goto(site.as_uri()+'#'+mode)
                 assert page.evaluate('document.documentElement.scrollWidth')==width,(mode,width)
         repair = page.locator('#fix1')
@@ -275,6 +282,14 @@ def check_site(sheets):
         assert duo.locator('.rule').is_visible()
         duo.locator('button').click()
         assert not duo.locator('.rule').is_visible()
+        duo.locator('a[href="#write-p01"]').click()
+        spelling = page.locator('#write-p01')
+        assert spelling.locator('.practice pre').first.is_visible()
+        assert not spelling.locator('.rule').is_visible()
+        spelling.locator('.solution label').last.click()
+        assert spelling.locator('.rule').is_visible()
+        spelling.locator('a[href="#p01"]').click()
+        assert duo.is_visible()
         with page.expect_download() as downloaded:
             page.locator('nav a[download]').click()
         assert downloaded.value.path().read_bytes()==(ROOT/ZIP).read_bytes()
@@ -356,8 +371,13 @@ def check_recall():
         assert 'Score: 0/5' in exam and exam.count('Answer: ')==5
         assert 'Answer:' not in exam.split('Score:')[0] and 'Retry >' not in exam
         out = run('pair 2 16',':context\n:show\n:show\n')
-        assert 'other spelling' in out and 'Score: 0/2' in out
+        assert 'other version' in out and 'Score: 0/2' in out
         assert 'pair:01.A' in run('status') and 'pair:01.B' in run('status')
+        # Which side comes first is randomized. Cover both with the same guessed spelling.
+        out = run('spell 2 16','a, b\n'*3)
+        assert 'matches the other version' in out and 'Score: 1/2' in out, out
+        assert 'spell:01.B' in run('status')
+        assert 'spell:01.A' not in run('status')
         print('Native recall: retries, carry, pairs and',len(blocks.blocks()),'checked blocks passed')
 
 
