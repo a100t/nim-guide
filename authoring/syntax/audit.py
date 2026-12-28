@@ -5,7 +5,7 @@ import sys
 from zipfile import ZipFile
 import pymupdf as pdf
 from playwright.sync_api import sync_playwright
-from build import ZIP, MODES, kit, chunks, marks, terms, library, modes
+from build import ZIP, kit, chunks, marks, terms, library, modes, repairs
 from forms import ROOT, EDITION, GAP, read_sheets
 
 
@@ -27,7 +27,9 @@ def check_book(sheets):
     lib = [s for s in sheets if s.imports]
     results = directory + len(chunks(lib,12))
     lines = results+len(lib)
-    assert pages == len(doc.get_toc()) == lines + len(sheets)
+    fix = lines+len(sheets)
+    fixes = repairs(sheets)
+    assert pages == len(doc.get_toc()) == fix+1+len(fixes)
     links = 0
     for p in doc:
         targets = p.get_links()
@@ -74,6 +76,14 @@ def check_book(sheets):
         assert text.count(GAP)==5 and compact(s.imports) in text
         for f in s.forms:
             assert compact(f.assertion(True)) in text, s.title
+    for i,group in enumerate(fixes,1):
+        page = doc[fix+i]
+        text = compact(page.get_text())
+        targets = {l['page'] for l in page.get_links()}
+        for c in group:
+            assert compact(c.task) in text and start+c.sheet-1 in targets
+            s = sheets[c.sheet-1]
+            assert c.task in s.source('reject') and c.key in s.source()
     print(pages,'pages,',links,'links,',len(expected),'ZIP entries checked')
 
 
@@ -96,8 +106,9 @@ def check_site(sheets):
         assert b64decode(files[0][1]) == (ROOT/ZIP).read_bytes()
         assert [(a,b64decode(b).decode()) for a,b in files[1:]] == [
             (f'{m}{s.n:02}.nim',s.source(m)) for s in sheets for m in modes(s)]
-        keys = [item for s in sheets for f in s.forms for item in (f.answer,f.full,f.expected) if item]
-        fields = page.locator('.sheet .practice input[type=text]')
+        keys = [c.key for group in repairs(sheets) for c in group]
+        keys.extend(item for s in sheets for f in s.forms for item in (f.answer,f.full,f.expected) if item)
+        fields = page.locator('.practice input[type=text]')
         assert fields.count()==len(keys)
         bad = fields.evaluate_all('''(fields,keys)=>fields.flatMap((input,i)=>{
           input.value=keys[i]; const valid=input.matches(':valid');
@@ -107,9 +118,14 @@ def check_site(sheets):
         assert not bad, bad
         for width in [320,360,390,820,1280]:
             page.set_viewport_size({'width':width,'height':800})
-            for mode in ('map','s68','line68','result68','gap68'):
+            for mode in ('map','s68','line68','result68','gap68','fix1'):
                 page.goto(site.as_uri()+'#'+mode)
                 assert page.evaluate('document.documentElement.scrollWidth')==width,(mode,width)
+        repair = page.locator('#fix1')
+        repair.locator('.solution label').first.click()
+        assert repair.locator('.solution pre').first.text_content() == keys[0]
+        repair.locator('button').click()
+        assert not repair.locator('.solution pre:visible').count()
         page.locator('nav a[href="#map"]').click()
         page.locator('.start a[href="#gap1"]').click()
         first = page.locator('#s1')
@@ -123,7 +139,8 @@ def check_site(sheets):
             block = first.locator('.'+mode+'.practice').first
             cell = first.locator('.tracker span').first
             initial = cell.evaluate('e=>getComputedStyle(e).backgroundColor')
-            block.locator('input[type=text]').fill(keys[int(mode=='line')])
+            f = sheets[0].forms[0]
+            block.locator('input[type=text]').fill(f.answer if mode=='gap' else f.full)
             assert cell.evaluate('e=>getComputedStyle(e).backgroundColor') != initial
             block.locator('.solution label').click()
             assert block.locator('.solution pre').is_visible()

@@ -21,6 +21,12 @@ small,section>b{font-size:.79rem;font-weight:800;color:#38536c;letter-spacing:.0
 .sheet{margin:2rem 0;border-top:3px solid var(--ink);padding:1.1rem 0 0;position:relative}
 .route{position:absolute;top:0;left:0;width:1px;height:1px}
 main:has(.route:target) .sheet:not(:has(.route:target)){display:none}
+.round{display:none}.round:target{display:block;min-height:86vh;border-top:3px solid var(--ink);padding-top:1rem}
+main:has(.round:target) .sheet{display:none}
+.rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.5rem;margin-bottom:1.2rem}
+.rounds a{padding:.65rem;background:var(--pale);border-radius:.45rem;font-size:.88rem}
+.fix .practice>pre{border-left:.32rem solid #ec9143}
+.round .solution>div{padding-bottom:1rem}
 .modes{background:#e3ebef;border-radius:.75rem;padding:.25rem;margin-top:1rem}
 .modes a{flex:1;display:block;text-align:center;padding:.6rem .2rem;font-size:.96rem;font-weight:710;border-radius:.55rem}
 .sheet:not(:has(.route:target)) .to-answer,.show-gap:target~.modes .to-gap,.show-line:target~.modes .to-line,.show-result:target~.modes .to-result{color:var(--gold);background:var(--ink)}

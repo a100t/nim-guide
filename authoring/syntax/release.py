@@ -1,6 +1,5 @@
 """Build the current edition, verify its artifacts and generate the repository landing page."""
 import argparse
-from pathlib import Path
 import subprocess
 import sys
 import audit
@@ -20,7 +19,7 @@ def landing(sheets, layout):
            f'**[Download the offline trainer]({raw}{EDITION}.html)** · [{layout["pages"]}-page PDF]({EDITION}.pdf) · [Nim practice kit]({raw}{build.ZIP}) · [Typst]({EDITION}.typ)', '',
            f'**v{number}** · {features[-1]}', '',
            'Open the downloaded HTML or `index.html` locally. Choose a mode beside any sheet. **Next** keeps that mode. Correct answers light up the numbered markers. **Reset sheet** clears answers and closes reveals. No JavaScript or network connection is required.', '',
-           ' | '.join(page(layout[k],label) for k,label in [('forms','Forms'),('gaps','Gaps'),('lines','Lines'),('library','Imports'),('results','Results'),('symbols','Symbols'),('index','A–Z')]), '',
+           ' | '.join(page(layout[k],label) for k,label in [('forms','Forms'),('gaps','Gaps'),('lines','Lines'),('library','Imports'),('results','Results'),('repairs','Repairs'),('symbols','Symbols'),('index','A–Z')]), '',
            '```nim', 'import std/sequtils', 'var xs = @[1, 2, 3]', 'let zs = xs.filterIt(it > 1)', 'doAssert xs == @[1, 2, 3]', 'xs.keepItIf(it > 1)', 'doAssert xs == zs', '```', '',
            '`filterIt` returns a new sequence. `keepItIf` changes the receiver. '+page(layout['forms']+67,'Compare the spellings')+' · '+page(layout['results']+7,'Predict their results'), '',
            '## Pick a sheet', '', '| Sheets | Topic | Forms | Gaps | Lines | Results |','| --- | --- | --- | --- | --- | --- |']
@@ -32,6 +31,7 @@ def landing(sheets, layout):
     out += ['', '## Practice', '',
             '- **Gaps:** supply the missing tokens. **Lines:** type the complete target line, omitting leading indentation. Use the frame for a hint.',
             '- **Results:** fill in the right-hand side of each library assertion. The bindings on a sheet carry forward.',
+            '- **Repairs:** correct each rejected line before revealing the rule. The kit’s `repair.md` links each prompt to a full `.nim` file and its corrected version.',
             '- The trainer checks exact spelling. For alternatives, replace `___` in the extracted kit. Use `nim check line/s01.nim` for syntax and types or `nim c -r result/s68.nim` for executable checks. Run `nim c -r library.nim` for all library answers.', '',
             f'{len(sheets)} sheets · {len(sheets)*5} forms · {sum(bool(s.trap) for s in sheets)} checked rejections · {len(lib)*5} library assertions. [Authoring notes](CONTEXT.md)', '',
             '## Editions', '']

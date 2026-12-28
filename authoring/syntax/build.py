@@ -4,6 +4,7 @@ from html import escape
 from json import dumps
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import subprocess
+from dataclasses import dataclass
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import NimrodLexer
@@ -48,6 +49,32 @@ def library(sheets):
     return sorted((s for s in sheets if s.imports), key=lambda s: s.imports.replace('[',''))
 
 
+@dataclass(frozen=True)
+class Card:
+    sheet: int
+    number: int
+    task: str
+    prompt: str
+    key: str
+    note: str
+
+    @property
+    def ref(self):
+        return f'{self.sheet:02}.{self.number}'
+
+
+def repairs(sheets):
+    cards = []
+    for s in sheets:
+        if s.trap:
+            i,wrong,why = s.trap
+            f = s.forms[i-1]
+            bad = f.line.strip().replace('«'+f.answer+'»',wrong)
+            assert bad != f.full
+            cards.append(Card(s.n,i,bad,f.prompt,f.full,why))
+    return chunks(cards,4)
+
+
 def kit(sheets):
     readme = ['# Nim 2.4.2 · Syntax', '', 'Pick one sheet. Each file is independent.',
               '1. Open `answer/s01.nim`. Memorize the five forms.',
@@ -68,6 +95,15 @@ def kit(sheets):
         if s.trap:
             yield f'reject/{s.filename}', s.source('reject')
     yield 'library.nim', runner(sheets)
+    repair_list = ['# Correct the marked form', '',
+                   'Open the rejected module. Correct the line in the numbered form, then run `nim check` on the file.',
+                   'Compare with the matching answer only after trying a correction.', '']
+    for i, group in enumerate(repairs(sheets),1):
+        repair_list.append(f'## Round {i}')
+        for c in group:
+            name = sheets[c.sheet-1].filename
+            repair_list.append(f'- [{c.ref}](reject/{name}) · [Answer](answer/{name})')
+    yield 'repair.md', '\n'.join(repair_list)+'\n'
     yield 'README.md', '\n'.join(readme)+'\n'
 
 
@@ -132,11 +168,30 @@ def track_styles(count):
         '{background:var(--sea);color:white}' for i in range(1,count+1) for m in MODES[1:])
 
 
+def round_html(prefix, heading, groups, instruction):
+    parts = [f'<h2 id="{prefix}">{escape(heading)}</h2><p>{escape(instruction)}</p><div class="rounds">']
+    for i,group in enumerate(groups,1):
+        parts.append(link(f'{prefix}{i}',f'{i:02}   /   {group[0].ref} – {group[-1].ref}'))
+    parts.append('</div>')
+    for i,group in enumerate(groups,1):
+        target = f'{prefix}{i}'
+        parts.append(f'<form class="round {prefix}" id="{target}" autocomplete="off"><small>{escape(heading)}  /  {i:02}</small><h3>{escape(instruction)}</h3>')
+        for j,c in enumerate(group,1):
+            key = f'{target}-{j}'
+            parts.append(f'<section class="practice"><b>{j} · {c.ref}</b>{code(c.task)}<p>{escape(c.prompt)}</p>')
+            parts.append(field(c.key,key,'Type the corrected line' if prefix=='fix' else 'Missing syntax'))
+            answer = code(c.key) + f'<p>{escape(c.note)}</p>' + link(f's{c.sheet}',f'Form {c.ref} →')
+            parts.append(reveal(key,'solution','Answer and rule',answer)+'</section>')
+        next_link = link(f'{prefix}{i+1}','Next round →') if i<len(groups) else link('map','Finish')
+        parts.append('<footer>'+link(prefix,'Rounds')+'<button type="reset">Reset round</button>'+next_link+'</footer></form>')
+    return '\n'.join(parts)
+
+
 def practice_link(s):
     return '<div class="pick">' + ''.join(link(route(s,m), LABELS[m]) for m in modes(s)) + '</div>'
 
 
-def sheet_html(s, routes):
+def sheet_html(s, routes, repair_links):
     anchors = ''.join(f'<span class="route show-{m}" id="{route(s,m)}"></span>' for m in modes(s)[1:])
     choices = ''.join(f'<a class="to-{m}" href="#{route(s,m)}">{LABELS[m]}</a>' for m in modes(s))
     parts = [f'''<form class="sheet" id="s{s.n}" autocomplete="off">{anchors}<small>{s.n:02} / {escape(s.group)}</small>
@@ -155,6 +210,7 @@ def sheet_html(s, routes):
         i, wrong, why = s.trap
         bad = s.forms[i-1].line.strip().replace('«'+s.forms[i-1].answer+'»',wrong)
         parts.append(f'<aside class="answer"><small>Rejected · {s.n:02}.{i}</small>{code(bad)}<p>{escape(why)}</p></aside>')
+        parts.append('<div class="answer">'+link(repair_links[s.n],'Practice this repair →')+'</div>')
     parts.append('<div class="actions">')
     for mode in modes(s):
         src = data(s.source(mode).encode())
@@ -178,13 +234,15 @@ def html(sheets):
             archive.writestr(ZipInfo(name),body.encode(),compress_type=ZIP_DEFLATED)
     css = (HERE/'trainer.css').read_text(encoding='utf8') + '\n' + track_styles(5)
     routes = {m:[s for s in sheets if m in modes(s)] for m in MODES}
+    fixes = repairs(sheets)
+    repair_links = {c.sheet:f'fix{i}' for i,g in enumerate(fixes,1) for c in g}
     out = [f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nim {VERSION} · Syntax and standard library</title><style>{css}</style>
 <nav>{link('map','Sheets')}{link('library','Stdlib')}{link('marks','Symbols')}{link('terms','A–Z')}
 <a download="{ZIP}" href="data:application/zip;base64,{data((ROOT/ZIP).read_bytes())}">ZIP ↓</a></nav>
 <main><header id="map"><small>Nim {VERSION}  /  Syntax {NUMBER}</small><h1>Write it from memory.</h1>
 <p>Start from a blank. Move through the sheets in the same mode.</p>
-<div class="start">{link('gap1','Gaps →')}{link('line1','Lines →')}{link(route(routes['result'][0],'result'),'Results →')}</div></header>
+<div class="start">{link('gap1','Gaps →')}{link('line1','Lines →')}{link(route(routes['result'][0],'result'),'Results →')}{link('fix','Repairs →')}</div></header>
 <p class="guide">{len(sheets)*5} forms · {len(sheets)} sheets. Choose Forms to study, Gaps to recall tokens or Lines to write from memory. The trainer checks exact spellings. Nim may accept other forms.</p><div class="grid">''']
     for group in chunks([s for s in sheets if not s.imports],6):
         out.append(f'<div><h3>{escape(group[0].group)}</h3>')
@@ -194,7 +252,8 @@ def html(sheets):
     for s in library(sheets):
         out.append(f'<div class="topic"><strong>{s.n:02} · {escape(s.title)}</strong><code>{escape(s.imports)}</code>{practice_link(s)}</div>')
     out.append('</div>')
-    out.extend(sheet_html(s,routes) for s in sheets)
+    out.append(round_html('fix','Repair a rejected line',fixes,'Rewrite each line without leading indentation.'))
+    out.extend(sheet_html(s,routes,repair_links) for s in sheets)
     out.append('<h2 id="marks">Symbols</h2>')
     for name, entries in marks(sheets):
         out.append(f'<h3>{escape(name)}</h3>')
@@ -227,7 +286,10 @@ def book(sheets):
     directory = lookup + len(index)
     results = directory + len(modules)
     lines = results + len(lib)
-    pages = lines + len(sheets) - 1
+    fixes = repairs(sheets)
+    fix = lines + len(sheets)
+    fix_pages = {c.sheet:fix+i for i,g in enumerate(fixes,1) for c in g}
+    pages = fix + len(fixes)
     out = [f'#set document(title: "Nim {VERSION} · Syntax", date: none)',
            f'#let version = "{VERSION}"\n#let edition = "{EDITION}"',
            f'#let toc = 2\n#let practice = {practice}\n#let compare = {compare}\n#let terms = {lookup}\n#let pages = {pages}',
@@ -257,6 +319,7 @@ def book(sheets):
     tag(directory, f'Standard library  ·  {len(lib)} sheets by import', True)
     tag(practice, 'Drills  ·  fill the missing syntax', True)
     tag(lines, 'Lines  ·  write from memory', True)
+    tag(fix,f'Repairs  ·  {len(fix_pages)} rejected lines',True)
     tag(results, f'Results  ·  {len(lib)*5} checked expressions', True)
     tag(compare, 'Symbols  ·  compare the same mark', True)
     tag(lookup, 'A–Z  ·  jump to a form', True)
@@ -303,6 +366,7 @@ def book(sheets):
             out.append(f'#bar("Rejected  ·  {s.n:02}.{i}")')
             out.append(f'#listing({q(f.line.strip().replace("«"+f.answer+"»",wrong))}, dark: false)')
             out.append(f'#note[#text({q(why)})]')
+            tag(fix_pages[s.n],'Practice this repair')
         tag(alt,'Practice these five forms' if mode=='Forms' else 'Check the answers',True)
         if not line:
             tag(lines+s.n-1,'Write the five lines from memory')
@@ -346,11 +410,29 @@ def book(sheets):
         sheet_page(s,'Results',results,i)
     for i,s in enumerate(sheets):
         sheet_page(s,'Lines',lines,i)
+    def rounds(first, heading, groups, instruction):
+        assert first == page+1
+        begin('Practice',heading)
+        out.append(f'#text({q(instruction)})')
+        for i,g in enumerate(groups,1):
+            tag(first+i,f'Round {i:02}    /    {g[0].ref} – {g[-1].ref}')
+        end()
+        for i,g in enumerate(groups,1):
+            begin(heading,f'Round {i:02}')
+            out.append(f'#text({q(instruction)})')
+            for j,c in enumerate(g,1):
+                out.append(f'#bar("{j}   /   {c.ref}")')
+                out.append(f'#listing({q(c.task)})')
+                out.append(f'#text({q(c.prompt)})\n')
+                tag(start+c.sheet-1, f'Check form {c.ref}')
+            tag(first,'All rounds',True)
+            end()
+    rounds(fix,'Repair a rejected line',fixes,'Each line below fails in its original sheet. Rewrite it to match the prompt, then follow the check link.')
     assert page == pages
     (ROOT/(EDITION+'.typ')).write_text('\n'.join(out)+'\n', encoding='utf8',newline='\n')
     print('Forms',start,'drills',practice,'symbols',compare,'index',lookup,'library',directory,'results',results,'lines',lines,'pages',pages)
     return dict(forms=start, gaps=practice, symbols=compare, index=lookup, library=directory,
-                results=results, lines=lines, pages=pages)
+                results=results, lines=lines, repairs=fix, pages=pages)
 
 
 if __name__ == '__main__':
