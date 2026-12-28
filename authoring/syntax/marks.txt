@@ -61,3 +61,11 @@ int | Whole string or consumed prefix | 63.1 66.1
 map | Ordinary or optional result | 79.4 79.5
 pop | Insert first or remove first | 78.4 78.5
 {} | JSON subscript or optional path | 80.2 80.4
+
+Similar syntax, different positions
+' | Quote a char or give a width | 85.1 85.3 4.1
+.. | Integer or enum indices | 20.2 87.4
+( ) | Nested pattern or nested calls | 89.1 44.3
+[ ] | Constrain, specialize or index | 92.4 37.2 89.3
+T | Parameter type or actual argument | 40.3 93.3 93.4
+is | Static branch or type test | 95.4 93.5

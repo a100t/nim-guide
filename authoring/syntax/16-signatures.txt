@@ -1,0 +1,109 @@
+Type-directed syntax
+@@ Borrowed operators | borrow · distinct base · borrowed equality · operator overload · distinct addition
+? Declare Step as distinct from int. | This declaration creates a separate type. Its base representation alone does not supply every operator.
+type Step = «distinct int»
+? Borrow binary addition for two Step values. | A borrow pragma replaces the body. The return annotation keeps the sum in the distinct type.
+proc `+`(a, b: Step): Step «{.borrow.}»
+? Borrow equality, returning bool. | Quote the operator name. Its return type differs from the operand type.
+proc «`==`»(a, b: Step): bool {.borrow.}
+? Construct two Steps before adding 1 and 2. | Both operands need the type named in the borrowed signature.
+let s = «Step(1) + Step(2)»
+? Convert the result back into its base type. | A type conversion is explicit at this boundary.
+let n = «int(s)»
+doAssert s == Step(3) and n == 3
+! 4 | Step(1) + 2 | The integer on the right is not a Step. The borrowed overload takes two Steps.
+
+@@ Generic parameter groups | generic groups · same type · SomeInteger · separate constraints · static width
+? Require x and y to share one inferred type T. | Repeating the same parameter name ties the input types together.
+func pick[T](«x, y: T»): T = x
+? Pass a string and a bool to separate generic parameters. | The two independent parameters can represent unrelated types.
+func both[A, B](a: A; b: B): (A, B) =
+  (a, b)
+let p = «both("x", true)»
+? Constrain A and B to integers in one parameter group. | The comma groups the names before a shared constraint. Their concrete types may still differ.
+func left[«A, B: SomeInteger»](x: A; y: B): A = x
+let n = left(1'i8, 2'i16)
+? Require A to be integer and B to be floating point. | A semicolon ends one constrained group before the next starts.
+func keep[«A: SomeInteger; B: SomeFloat»](
+    x: A; y: B): B = y
+let f = keep(2, 3.5)
+? Give the static length N and element type T separate groups. | Array argument inference supplies both parameters. The result below is the static length.
+func width[«N: static[int]; T»](
+    xs: array[N, T]): int = N
+static: doAssert width(['a', 'b']) == 2
+! 2 | pick("x", true) | pick requires a single T. The two arguments cannot agree on one type.
+
+@@ Overloads on types | typedesc overload · type argument · type inference · is test · typeof expression
+? Accept the int type itself as a value parameter called t. | typedesc[int] accepts a type expression denoting int.
+func label(t: «typedesc[int]»): string = "i"
+? Add the analogous overload for the string type. | These two declarations differ in the accepted type descriptor.
+func label(t: «typedesc[string]»): string = "s"
+? Select the integer overload by passing its type. | Bare int denotes the type. Writing int(0) would produce an integer value.
+const a = «label(int)»
+? Supply the type of the expression s by calling typeof. | typeof produces a type that can be passed directly to a typedesc parameter.
+let s = "x"
+const b = label(«typeof(s)»)
+? Test the type of b against string with the type operator. | The returned label has type string. Its contents are independent of the type test.
+static: doAssert «b is string»
+static: doAssert a == "i" and b == "s"
+! 3 | label(0) | The overloads expect int or string as types rather than values.
+
+@@ Stepping a closure iterator | finished · closure iterator · resume · iterator variable · exhaustion
+? Declare a closure iterator named steps producing integers. | The calling convention gives this iterator persistent state between calls.
+«iterator steps(): int {.closure.} =»
+  yield 0
+  yield 4
+? Store an iterator instance named it without advancing it. | The name alone refers to the iterator. Calling the instance starts traversal.
+var it = «steps»
+? Advance it once and store the first yielded integer. | Zero is a genuine first element here. Do not treat it as a stop signal.
+let a = «it()»
+? Invoke the same instance again to reach the second yield. | The call resumes after the preceding yield, preserving the current position.
+let b = «it()»
+? Check for completion after the extra call. | The call after the final yield reaches the end. Check finished before using that call's returned value.
+discard it()
+let done = «finished(it)»
+doAssert a == 0 and b == 4 and done
+! 3 | it | The iterator value itself is not the integer returned by advancing it.
+
+@@ Compile-time field loops | fieldPairs · fields · field name · when field is · tuple traversal
+? Construct an object with integer field x and string field s. | The values have different types. Field iteration expands separately for each one.
+type T = object
+  x: int
+  s: string
+var obj = T(«x: 3, s: "ab"»)
+? Bind each field value as v without its name. | fields produces one binding per expansion. Each instantiated branch knows the field type.
+for v in «fields(obj)»:
+  when v is int: inc v
+? Bind both name k and value v for each field. | fieldPairs also exposes the declared field name as text.
+var names: string
+for k, v in «fieldPairs(obj)»:
+  names.add k
+? Select only string fields when expanding the body. | The length operation only has to type-check for matching fields.
+var n = 0
+for v in fields(obj):
+  «when v is string:» n += v.len
+? Iterate over both fields of the tuple p in parallel with q using fields. | The bindings at each position come from the corresponding fields of the two arguments.
+let p = (1, 2)
+let q = (3, 4)
+for x, y in «fields(p, q)»:
+  doAssert x < y
+doAssert obj.x == 4 and names == "xs" and n == 2
+! 4 | if v is string: | Runtime if requires both branches to type-check. The int field has no len.
+
+@@ Static probes | compiles call · not compiles · static doAssert · declared symbol · when compiles
+? Ask whether the expression n + 1 is well typed. | compiles checks a candidate expression in its current context.
+var n = 2
+const ok = «compiles(n + 1)»
+? Negate the compile probe for adding an int and a string. | Negate the boolean result of the probe, rather than the expression under test.
+const rejected = «not compiles(n + "x")»
+? Test that n is visible by name. | declared checks whether the symbol is available. It can also find a declaration in an enclosing scope.
+const here = «declared(n)»
+? Use one compile-time assertion to require all three checks. | A static block can contain a single statement after the colon.
+static: «doAssert ok and rejected and here»
+? Compile the increment branch only when inc accepts x. | The probe checks whether x is a suitable writable operand. It does not perform the increment.
+template tryInc(x: untyped) =
+  «when compiles(inc(x)):» inc x
+tryInc(n)
+tryInc(2)
+doAssert n == 3
+! 5 | if compiles(inc(x)): | The literal instantiation would still type-check the inc statement under an ordinary if.

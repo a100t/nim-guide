@@ -1,2 +1,3 @@
 Start a drill before seeing the answer. Includes 84 whole-line PDF sheets, direct practice links and per-mode feedback.
 Repair rejected lines. Type a correction, then compare it with the compiler-checked form and its rule.
+Adds 60 forms for literals, ordinal types, assignment, operator declarations, generic dispatch and resumable iterators.

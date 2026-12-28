@@ -11,7 +11,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-EDITION = 'nim-v11'
+EDITION = 'nim-v12'
 VERSION = '2.4.2'
 GAP = '___'
 
@@ -156,6 +156,15 @@ def runner(sheets):
     return ''.join(f'import answer/{s.filename[:-4]}\n' for s in sheets if s.imports)
 
 
+def probe_sheets(sheets):
+    # Only opt in sheets whose module-level statements are deterministic and safe to run.
+    return [s for s in sheets if 85 <= s.n <= 96]
+
+
+def probes(sheets):
+    return ''.join(f'import answer/{s.filename[:-4]}\n' for s in probe_sheets(sheets))
+
+
 def check_results(sheets):
     library = [s for s in sheets if s.imports]
     if not library:
@@ -163,15 +172,15 @@ def check_results(sheets):
     with TemporaryDirectory(dir=ROOT/'.checks') as tmp:
         folder = Path(tmp)
         (folder/'answer').mkdir()
-        for s in library:
+        for s in library + probe_sheets(sheets):
             (folder/'answer'/s.filename).write_text(s.source(), encoding='utf8', newline='\n')
-        (folder/'library.nim').write_text(runner(library), encoding='utf8', newline='\n')
+        (folder/'library.nim').write_text(runner(library)+probes(sheets), encoding='utf8', newline='\n')
         flags = ['--colors:off','--hints:off','--warnings:off','--skipUserCfg:on','--skipParentCfg:on',
                  '--mm:orc','--threads:on','--parallelBuild:1',f'--nimcache:{ROOT / ".checks" / "lib-cache"}']
         if os.name == 'nt' and shutil.which('gcc'):
             flags.append(f'--gcc.path:{Path(shutil.which("gcc")).parent}')
         subprocess.run(['nim','c','-r',*flags,'library.nim'], cwd=folder, check=True, timeout=240)
-    print(sum(len(s.forms) for s in library), 'library assertions passed')
+    print(sum(len(s.forms) for s in library), 'library assertions passed;',len(probe_sheets(sheets)),'syntax sheets executed')
 
 
 if __name__ == '__main__':

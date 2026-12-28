@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import NimrodLexer
-from forms import HERE, ROOT, EDITION, VERSION, GAP, read_sheets, runner
+from forms import HERE, ROOT, EDITION, VERSION, GAP, read_sheets, runner, probes
 
 ZIP = EDITION + '-examples.zip'
 MODES = ('answer','gap','line','result')
@@ -95,6 +95,7 @@ def kit(sheets):
         if s.trap:
             yield f'reject/{s.filename}', s.source('reject')
     yield 'library.nim', runner(sheets)
+    yield 'probes.nim', probes(sheets)
     repair_list = ['# Correct the marked form', '',
                    'Open the rejected module. Correct the line in the numbered form, then run `nim check` on the file.',
                    'Compare with the matching answer only after trying a correction.', '']

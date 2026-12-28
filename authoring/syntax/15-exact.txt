@@ -1,0 +1,101 @@
+Literal & expression details
+@@ Escape sequences | escaped quote · backslash · hex escape · Unicode escape · raw quote
+? Write the char literal containing a single quote. | A backslash escapes the inner quote. The outer single quotes delimit one char.
+const quoteChar = «'\''»
+? Write a one-character string containing a backslash. | Two consecutive backslashes in an ordinary string produce one backslash.
+const slash = «"\\"»
+? Write uppercase A as a two-digit hexadecimal char escape. | The x escape consumes exactly two hexadecimal digits.
+const a = '«\x41»'
+? Encode lowercase lambda with a four-digit Unicode escape, using uppercase hex letters. | A Unicode escape in a string expands to the UTF-8 encoding of its code point.
+const greek = "«\u03BB»"
+? Use a raw string to spell a double quote between a and b. | In an r-prefixed string, two adjacent quotes stand for one literal quote.
+const raw = «r"a""b"»
+static:
+  doAssert quoteChar == char(39)
+  doAssert slash.len == 1 and a == 'A'
+  doAssert greek == "λ" and raw == "a\"b"
+! 3 | \x4 | The second hexadecimal digit is missing.
+
+@@ Ordinal operations | succ · pred · ord · low · high
+? Select the first value of E using low. | A contiguous enum gives a finite ordered list of possible values.
+type E = enum red, green, blue
+const first = «low(E)»
+? Select the final value with dot syntax. | high accepts a type. The dot places that type in argument position.
+const last = «E.high»
+? Get the successor of red. | succ moves forward one ordinal position by default.
+const mid = «succ(red)»
+? Step back two positions from blue. | The second argument to pred is the distance, without a minus sign.
+const back = «pred(blue, 2)»
+? Turn green into its ordinal and back to E in one expression. | ord returns an integer. E converts the valid ordinal back to the enum type.
+const restored = «E(ord(green))»
+static:
+  doAssert first == back and last == blue
+  doAssert mid == restored
+! 3 | pred(red) | This constant expression steps below the first member of E.
+
+@@ Enum-indexed arrays | enum index · array bounds · explicit indices · indexed initializer · index range
+? Use Key as the array index type and int as the element type. | The index type occupies the first position. Here its two members determine the length.
+type Key = enum left, right
+var a: «array[Key, int]»
+? Write 3 at the index left. | The index is an enum value. Do not convert it to an integer.
+«a[left] = 3»
+? Use an explicit label for each array entry. | Inside square brackets the colon separates the index and value. Labels follow consecutive positions.
+const b = [«left: 2, right: 5»]
+? Iterate through every valid index of a using its bounds. | The loop variable has type Key because both endpoints do.
+for k in «a.low .. a.high»:
+  a[k] += b[k]
+? Give the index interval minus one through one a type name. | A named range can stand in the same position as an enum index type.
+type Index = «range[-1..1]»
+var c: array[Index, char]
+c[-1] = 'x'
+! 2 | a[0] = 3 | Zero is an int literal. This array requires a Key.
+
+@@ Set algebra | subset · proper subset · set difference · set union · cardinality
+? Test whether a is a subset of b, allowing equality. | The non-strict relation checks that every member on the left occurs on the right.
+const a = {'a', 'b'}
+const b = {'a'..'c'}
+const contained = a «<=» b
+? Require a proper subset instead. | The strict relation also requires the sets to differ.
+const proper = a «<» b
+? Subtract the members of a from b. | Set subtraction is directional. The result here is the singleton containing c.
+const onlyB = «b - a»
+? Express the symmetric difference using two differences and one union. | Keep the two exclusive parts. Parentheses make the operands of the union explicit.
+const either = «(a - b) + (b - a)»
+? Count the distinct members of either with card. | A built-in set has no repeated entries. card returns the membership count.
+const count = «card(either)»
+static:
+  doAssert contained and proper
+  doAssert count == 1 and onlyB == either
+! 3 | b - 'a' | Set difference requires another set. To remove one character, put it in braces.
+
+@@ Nested tuple patterns | nested tuple · tuple unpacking · ignored position · positional field · tuple update
+? Unpack 1 as a and the inner elements as b and c. | The pattern on the left mirrors the nesting of the value on the right.
+let nested = (1, (2, 3))
+let «(a, (b, c))» = nested
+? Keep only the last nested value as tail. | Each underscore discards exactly one position at its own nesting level.
+let «(_, (_, tail))» = nested
+? Get the same value using two positional subscripts. | Tuple subscript positions must be known at compile time.
+let third = «nested[1][1]»
+? Assign the two inner values to existing variables x and y in one statement. | A tuple pattern without a declaration keyword writes to existing variables.
+var x, y: int
+«(x, y) = nested[1]»
+? Bind mutable integers u and v by unpacking the pair y, x. | var on the pattern declares both names as mutable, independently of the source.
+var «(u, v)» = (y, x)
+inc u
+! 1 | (a, b, c) | The outer tuple has two positions. Its second position contains another tuple.
+
+@@ Parentheses and call chains | chained calls · UFCS argument order · unary dot call · call precedence · postfix
+? Call twice on the value 3 in ordinary call form. | The same declaration can participate in ordinary calls or dot calls.
+func twice(x: int): int = x * 2
+func sub(x, y: int): int = x - y
+const a = «twice(3)»
+? Call sub with a as its first argument and 2 as its second using a dot. | The expression left of the dot is the first argument even when the operation is not commutative.
+const b = «a.sub(2)»
+? Subtract 2 from a, then double the result by chaining a parameterless dot call. | The chain calls sub first. The last pair of parentheses can be omitted here.
+const c = «a.sub(2).twice»
+? Double the whole expression a minus 2 using dot syntax without call parentheses. | Group the infix expression before attaching the dot.
+const d = «(a - 2).twice»
+? Subtract twice the value of b from a using a dot on b. | A dot binds more tightly than infix subtraction.
+const e = «a - b.twice»
+static: doAssert c == d and e == -2
+! 2 | a.sub() | The receiver supplies only the first of two required arguments.
