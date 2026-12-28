@@ -1,6 +1,6 @@
-# Nim 2.4.2 · Syntax · v8
+# Nim 2.4.2 · Syntax · v9
 
-**The goal is fluent production of Nim syntax from memory.** Teach exact declarations, expressions, punctuation, indentation and substitution. Keep identifiers short. Show the form first and put the precise rule immediately below. Do not build lessons around practical applications, codebase comprehension, migration, onboarding or standard-library tours. Use a library only where it provides a language-like form such as `=>` or `await`.
+**The goal is fluent production of Nim syntax from memory.** Teach exact declarations, expressions, punctuation, indentation and substitution. Keep identifiers short. Show the form first and put the precise rule immediately below. Include useful standard-library operations as compact import, call and checked result triples. Contrast similar spellings, especially mutating vs returning a copy. Keep application walkthroughs and codebase comprehension out of the trainer.
 
 The active authoring source is `authoring/syntax/`. `index.html` is the current offline trainer. Keep earlier snapshots in place. The old `authoring/printbook.py` builds the archived v7 book and would replace the home page; use the syntax builder below instead.
 
@@ -8,7 +8,8 @@ The active authoring source is `authoring/syntax/`. `index.html` is the current 
 
 - Each numbered text file contains six `@@` sheets. Each sheet is one complete Nim module, split into five successive forms. Each `?` line gives the prompt, a separator ` | ` and the rule. Put `«…»` around the exact tokens to recall. The containing line is also a whole-line drill. Keep the indentation outside the markers. Both exercises must reconstruct the original source.
 - An optional `!` line names a form number, rejected substitution and reason. The replacement must fail under `nim check` in the same module. An expression that parses but might fail at runtime is not a valid rejection.
-- `marks.txt` links punctuation to actual lines by `sheet.form`, independent of page numbers. The final PDF has the forms on pp. 7–66, drills on pp. 67–126, symbols on pp. 127–132 and index on pp. 133–142.
+- Library sheets start with `> import std/...` after the header and add `= expression | expected` after each form. Each becomes a `doAssert` immediately after the snippet. Use stable expected values, never unspecified hash order or local timezone. In Results mode the entire right-hand side becomes the blank.
+- `marks.txt` links punctuation and contrasts to actual lines by `sheet.form`, independent of page numbers. The v9 PDF has the forms on pp. 9–92, drills on pp. 93–176, symbols on pp. 177–184, index on pp. 185–198, import directory on pp. 199–200 and result drills on pp. 201–224.
 - Set `EDITION` in `forms.py` before publishing a new edition. Regenerate snapshots rather than hand-editing them. Use the existing tools; no new Nim toolchain is needed.
 
 ## Check and build from the repository root
@@ -19,6 +20,6 @@ python authoring/syntax/build.py
 python authoring/syntax/audit.py
 ```
 
-`forms.py` checks accepted sheets and intentional rejections with Nim 2.4.2. It checks reconstruction of both drill levels. Success markers in `.checks/` include the source, mode, flags and compiler version. No examples are linked or executed. The practice kit contains answer, gap and line versions, plus the deliberately rejected variants. A literal or comment containing a blank can still parse: the trainer checks spelling separately.
+`forms.py` checks accepted sheets and intentional rejections with Nim 2.4.2. It checks reconstruction of both syntax drill levels. Success markers in `.checks/` include the source, mode, flags and compiler version. The library sheets are also compiled and run together with the native C backend. The kit includes the same `library.nim` driver and individual result exercises. A literal or comment containing a blank can still parse: the trainer checks spelling separately.
 
 `build.py` uses Python 3.10+, Pygments, Typst 0.15.1, Ubuntu Sans and Ubuntu Mono. It produces the HTML, PDF, ZIP and standalone Typst. The `.typ` file alone is sufficient to typeset the PDF with the fonts available. `audit.py --book` needs PyMuPDF and accepts page numbers for PNG previews. `--site` uses Playwright with Chromium or `BROWSER_CHANNEL=chrome`, offline and without page scripts. No flag runs both.

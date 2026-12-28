@@ -1,0 +1,116 @@
+Options, JSON & utilities
+@@ Optional values | some · none · get · Option.map · flatMap
+> import std/options
+? Wrap the integer zero as a present option. | The payload determines the type parameter. A present zero still has isSome equal to true.
+let a = «some(0)»
+= a.isSome | true
+? Construct an empty option of int with a type argument in parentheses. | No payload is available to infer the element type. none accepts the type itself.
+let b = «none(int)»
+= b.isNone | true
+? Extract b with a fallback of 7. | The overload of get taking a default handles absence. A bare get requires a present value.
+let n = b.«get(7)»
+= n | 7
+? Apply the ordinary function incOne to a while preserving the option wrapper. | map wraps the return value once. An absent input skips the callback.
+func incOne(x: int): int = x + 1
+let c = a.«map(incOne)»
+= c | some(1)
+? Apply the option-returning function pos to a without nesting options. | flatMap expects the callback itself to return an option. Here pos rejects zero.
+func pos(x: int): Option[int] =
+  if x > 0: some(x) else: none(int)
+let d = a.«flatMap(pos)»
+= d | none(int)
+! 4 | flatMap(incOne) | incOne returns int. Only map wraps that ordinary result.
+
+@@ JSON access | parseJson · JsonNode · getInt · getStr · JNull
+> import std/json
+? Parse the JSON string with a direct call. | Triple quotes keep the double quotes around the JSON keys intact.
+let j = «parseJson»("""{"n":2,"s":"x","z":null}""")
+= j.kind | JObject
+? Index key n and read its integer value. | Square brackets expect the key to exist. getInt extracts the numeric payload.
+let n = j«["n"].getInt»
+= n | 2
+? Read the string at key s without its JSON quotes. | getStr returns the text. The dollar operator would serialize the node including its quotes.
+let s = j["s"].«getStr»
+= s | "x"
+? Look up an absent field named k with the nil-returning accessor. | Braces return nil for a missing path. Check for nil before using kind.
+let missing = j«{"k"}»
+= missing == nil | true
+? Inspect the kind of the present field z. | A JSON null is a real node of kind JNull. It differs from an absent key.
+let tag = j«["z"].kind»
+= tag | JNull
+
+@@ Build and convert JSON | %* · % · toJson · jsonTo · JSON assignment
+> import std/[json, jsonutils]
+? Build an object containing n equal to 3 using the JSON literal macro. | Percent-star converts literal syntax into a JSON tree. It does not parse a string.
+let j = «%*»{"n": 3}
+= j["n"].getInt | 3
+? Replace the integer node with 4 using the single percent operator. | The subscript assignment expects a JsonNode. Prefix percent converts the integer.
+j["n"] = «%4»
+= j["n"].getInt | 4
+? Decode j into the object type Box. | jsonTo receives the input node first and a destination type second.
+type Box = object
+  n: int
+let b = «jsonTo(j, Box)»
+= b.n | 4
+? Encode b into a JsonNode with a dot call. | toJson accepts a Nim value and builds a node. Serialization to text is a separate operation.
+let node = b.«toJson»
+= node.kind | JObject
+? Serialize node to compact JSON text with a prefix operator. | The dollar operator gives the JSON spelling. The assertion uses a triple-quoted Nim string.
+let text = «$node»
+= text | """{"n":4}"""
+! 2 | 4 | Assign a node to a JSON subscript. An ordinary int is not a JsonNode.
+
+@@ Numeric functions | floorDiv · floorMod · floor · ceil · sqrt
+> import std/math
+? Divide negative seven by three, rounding the quotient down. | floorDiv rounds toward negative infinity. Integer div truncates toward zero instead.
+let q = «floorDiv(-7, 3)»
+= q | -3
+? Compute the matching floor-based remainder. | For a positive divisor, floorMod gives a nonnegative remainder. Here -7 equals -3 times 3 plus 2.
+let r = «floorMod(-7, 3)»
+= r | 2
+? Round negative 1.25 down to an integral float. | floor preserves a floating return type. Convert separately to obtain an int.
+let a = «floor(-1.25)»
+= a | -2.0
+? Round the same value toward positive infinity. | ceil chooses the smallest integral value at least as large as the operand.
+let b = «ceil(-1.25)»
+= b | -1.0
+? Take the square root of 81.0. | The floating literal selects a floating-point square root.
+let c = «sqrt(81.0)»
+= c | 9.0
+
+@@ Instants and durations | fromUnix · utc · format · initDuration · inMilliseconds
+> import std/times
+? Construct a Time for Unix second 60. | The argument to fromUnix counts seconds since the epoch. toUnix converts back to a count.
+let t = «fromUnix(60)»
+= t.toUnix | 60
+? Obtain UTC calendar fields from t. | utc returns a DateTime in a fixed zone so the fields do not depend on the local time zone.
+let dt = t.«utc»
+= dt.minute | 1
+? Format dt with two digits each for hours, minutes and seconds. | HH denotes a 24-hour clock. Lowercase mm denotes minutes; uppercase MM would denote a month.
+let stamp = dt.«format("HH:mm:ss")»
+= stamp | "00:01:00"
+? Build a duration of 1250 milliseconds with a named argument. | inSeconds returns whole seconds. The fraction stays in the duration itself.
+let d = initDuration(«milliseconds = 1250»)
+= d.inSeconds | 1
+? Express the duration between finish and t in milliseconds. | Time minus Time produces a Duration. Parenthesize the subtraction before the dot call.
+let finish = t + d
+let ms = «(finish - t).inMilliseconds»
+= ms | 1250
+
+@@ Path expressions | joinPath · / path · splitFile · changeFileExt · extractFilename
+> import std/os
+? Join dir and a.b.txt with the path operator. | Slash between strings uses the platform separator. joinPath is the equivalent named call here.
+let p = "dir" «/» "a.b.txt"
+= p | joinPath("dir", "a.b.txt")
+? Split p into a named tuple with dir, name and ext. | The last extension includes its dot. Earlier dots stay in the stem.
+let parts = «splitFile(p)»
+= (parts.name, parts.ext) | ("a.b", ".txt")
+? Replace the last extension with csv, omitting the dot from the argument. | changeFileExt computes a new path string. The original p remains available.
+let q = p.«changeFileExt("csv")»
+= q | joinPath("dir", "a.b.csv")
+? Extract the last component of q including its extension. | extractFilename keeps the extension. The name field of splitFile omits it.
+let leaf = q.«extractFilename»
+= leaf | "a.b.csv"
+? Get the parent directory of q. | parentDir drops the last component. All five forms operate on path spellings.
+let base = q.«parentDir»
+= base | "dir"

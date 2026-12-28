@@ -1,0 +1,119 @@
+Text & conversion
+@@ Split and join | strip · split · splitWhitespace · maxsplit · join
+> import std/strutils
+? Trim both ends using a dot call without parentheses. | strip returns a string. Whitespace between the letters survives.
+let a = " a  b ".«strip»
+= a | "a  b"
+? Split a on runs of whitespace. | In this value context splitWhitespace produces a sequence. Two adjacent spaces form one separator.
+let words = a.«splitWhitespace()»
+= words | @["a", "b"]
+? Split a at each single space character. | split with a literal separator keeps the empty field between the two spaces.
+let parts = a.«split(' ')»
+= parts | @["a", "", "b"]
+? Split at the first equals sign only. Name the limit. | maxsplit counts cuts. One cut can produce two fields.
+let pair = "a=b=c".split('=', «maxsplit = 1»)
+= pair | @["a", "b=c"]
+? Join words with a slash string. | join inserts its separator between elements. The separator is a string.
+let text = words.«join("/")»
+= text | "a/b"
+! 5 | join('/') | A char is not the string separator expected by join.
+
+@@ Search and replace | find · rfind · startsWith · replace · removeSuffix
+> import std/strutils
+? Find the first dot using a char argument. | find returns a zero-based byte index or -1 on a miss.
+var s = "a.b.c"
+let first = s.«find('.')»
+= first | 1
+? Find the last dot. | rfind searches from the right. Its result is still measured from the left.
+let last = s.«rfind('.')»
+= last | 3
+? Test for the prefix a followed by a dot. | startsWith accepts a string and returns bool.
+let ok = s.«startsWith("a.")»
+= ok | true
+? Replace every dot by a slash using char arguments. | replace produces a new string. The receiver keeps its old value.
+let t = s.«replace('.', '/')»
+= (s, t) | ("a.b.c", "a/b/c")
+? Remove the literal suffix .c from s in place. | removeSuffix takes a writable string and returns no new string.
+s.«removeSuffix(".c")»
+= s | "a.b"
+! 5 | replace(".c", "") | replace returns a string; a bare statement would ignore its result.
+
+@@ Parse and convert | parseInt · parseFloat · parseBool · parseHexInt · toHex
+> import std/strutils
+? Parse the signed decimal string as an int. | The one-argument parseInt expects a complete integer and raises ValueError on invalid text.
+let n = «parseInt("-12")»
+= n | -12
+? Parse a decimal fraction with a dot call. | parseFloat returns a float. The quote marks belong to the input.
+let f = "1.25".«parseFloat»
+= f | 1.25
+? Parse the string yes as a bool. | parseBool accepts several spellings, including yes and no, without regard to ASCII case.
+let b = «parseBool("yes")»
+= b | true
+? Parse the hexadecimal digits 2A. | The name parseHexInt fixes the base. A leading 0x is optional.
+let h = «parseHexInt("2A")»
+= h | 42
+? Render h as four uppercase hex digits. | The second argument gives the number of digits. With too few digits, high digits are lost.
+let padded = h.«toHex(4)»
+= padded | "002A"
+! 1 | int("-12") | A numeric conversion cannot parse a string. Use the text parser.
+
+@@ Prefixes and patterns | parseutils.parseInt · start · scanf · $i · $.
+> import std/[parseutils, strscans]
+? Parse an integer prefix into n, returning the length. | parseutils.parseInt takes a writable destination. The return value counts consumed bytes.
+var n: int
+let used = «parseInt("12px", n)»
+= (used, n) | (2, 12)
+? Begin at byte 2 with a named argument. | The consumed length excludes the skipped prefix.
+let k = parseInt("id42!", n, «start = 2»)
+= (k, n) | (2, 42)
+? Try to parse a prefix at the start of x4. | A nonnumeric first byte consumes zero bytes. This overload does not search ahead.
+let noneRead = «parseInt("x4", n)»
+= noneRead | 0
+? Match two integers separated by a colon. Require the end of the input. | Each $i writes one int. The terminal $. requires full consumption.
+var x, y: int
+let ok = scanf("2:3", «"$i:$i$."», x, y)
+= (ok, x, y) | (true, 2, 3)
+? Match one integer and demand the end, even when extra text follows. | An end marker can fail after an earlier capture. Use the boolean before reading outputs.
+let whole = scanf("7x", «"$i$."», n)
+= whole | false
+! 1 | parseInt("12px", 0) | A literal cannot receive a parsed value through var int.
+
+@@ Interpolation | fmt · strformat · padding · precision · escaped braces
+> import std/strformat
+? Interpolate n between square brackets using fmt. | The prefix touches the opening quote. Inside braces write a Nim expression.
+let n = 7
+let a = «fmt"[{n}]"»
+= a | "[7]"
+? Write n plus 1 inside an interpolating string with the prefix ampersand. | A prefix ampersand from strformat interpolates. Between two strings an ampersand concatenates.
+let b = «&"n={n + 1}"»
+= b | "n=8"
+? Left-pad n with zeros to width three. | The colon separates the expression from its format specification.
+let c = fmt"{n«:03»}"
+= c | "007"
+? Format x in fixed-point notation with two fractional digits. | A dot introduces precision and f requests fixed-point output.
+let x = 1.5
+let d = fmt"{x«:.2f»}"
+= d | "1.50"
+? Emit a literal pair of braces around the letter x without substituting x. | Doubling each brace escapes it in a format string.
+let e = fmt"«{{x}}»"
+= e | "{x}"
+
+@@ Bytes and runes | runeLen · runeAtPos · runeSubStr · validateUtf8 · toRunes
+> import std/unicode
+? Count code points in s with a dot call. | len counts bytes. runeLen counts Unicode code points in the UTF-8 string.
+let s = "aλb"
+let n = s.«runeLen»
+= (s.len, n) | (4, 3)
+? Select the code point at position one and encode it as a string. | runeAtPos takes a code-point index. toUTF8 converts a Rune back to text.
+let second = s.«runeAtPos(1).toUTF8»
+= second | "λ"
+? Take two code points starting at position one. | The second number is a count, not a final position.
+let tail = s.«runeSubStr(1, 2)»
+= tail | "λb"
+? Ask for the first invalid UTF-8 byte index. | validateUtf8 returns -1 on success. A nonnegative result identifies a bad position.
+let invalid = s.«validateUtf8»
+= invalid | -1
+? Materialize all the runes. | toRunes returns seq[Rune]. Indexing that sequence selects a code point rather than a byte.
+let rs = s.«toRunes»
+= int(rs[1]) | 955
+! 2 | runeAtPos(1) | This yields a Rune. The following string comparison requires the UTF-8 encoding.

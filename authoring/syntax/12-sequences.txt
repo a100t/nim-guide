@@ -1,0 +1,122 @@
+Sequences & ordering
+@@ Construct sequences | toSeq · newSeqWith · concat · zip · unzip
+> import std/sequtils
+? Turn the inclusive range 2 through 4 into a sequence. | toSeq collects successive elements of an iterable.
+let xs = «toSeq(2..4)»
+= xs | @[2, 3, 4]
+? Build two independently initialized one-element sequences. | newSeqWith evaluates the initializer once per slot. Its type determines the element type.
+let rows = «newSeqWith(2, @[1])»
+= rows | @[@[1], @[1]]
+? Join xs and a one-element sequence containing 5. | concat takes the sequences as separate arguments. It removes one level of grouping.
+let ys = «concat(xs, @[5])»
+= ys | @[2, 3, 4, 5]
+? Pair xs with the array of characters a and b. | zip stops when the shorter input ends.
+let pairs = «zip(xs, ['a', 'b'])»
+= pairs | @[(2, 'a'), (3, 'b')]
+? Separate pairs into two sequences called a and b. | unzip returns a tuple; the two names unpack it in order.
+let (a, b) = «unzip(pairs)»
+= (a, b) | (@[2, 3], @['a', 'b'])
+
+@@ Transform and filter | mapIt · filterIt · keepItIf · applyIt · foldl
+> import std/sequtils
+? Double each item into a new sequence with mapIt. | The template supplies it. The original xs retains its values.
+var xs = @[1, 2, 3]
+let ys = xs.«mapIt(it * 2)»
+= ys | @[2, 4, 6]
+? Return the elements greater than 1 in a new sequence. | filterIt collects the elements for which the expression is true.
+let zs = xs.«filterIt(it > 1)»
+= zs | @[2, 3]
+? Keep only the values greater than 1 in xs itself. | keepItIf writes back to the variable and has no result to bind.
+xs.«keepItIf(it > 1)»
+= xs | @[2, 3]
+? Multiply each remaining element by ten in place. | applyIt assigns each expression result back to its slot. The result must fit the element type.
+xs.«applyIt(it * 10)»
+= xs | @[20, 30]
+? Add the current values of xs to a starting value of 5. | In foldl, a names the running value and b names the next element. The seed comes second.
+let total = xs.«foldl(a + b, 5)»
+= total | 55
+! 3 | filterIt(it > 1) | filterIt returns a separate sequence. A bare call leaves that result unused.
+
+@@ Predicate templates | anyIt · allIt · countIt · deduplicate · filter
+> import std/sequtils
+? Test whether at least one item is negative. | anyIt can stop at the first true predicate.
+let xs = @[2, 1, 2, -1]
+let anyNeg = xs.«anyIt(it < 0)»
+= anyNeg | true
+? Test whether all items are positive. | allIt can stop at the first false predicate. An empty input satisfies allIt.
+let positive = xs.«allIt(it > 0)»
+= positive | false
+? Count the elements equal to two. | countIt returns an integer. Use double equals in its predicate.
+let n = xs.«countIt(it == 2)»
+= n | 2
+? Keep only the first occurrence of each distinct value. | With its default argument deduplicate handles separated repetitions and preserves first appearance.
+let unique = xs.«deduplicate()»
+= unique | @[2, 1, -1]
+? Pass the positive-number predicate pos by name to filter. | filter takes a callable. filterIt takes an expression involving it.
+func pos(x: int): bool = x > 0
+let kept = xs.«filter(pos)»
+= kept | @[2, 1, 2]
+! 5 | filter(it > 0) | Only the template spelling supplies an implicit it.
+
+@@ Sort or mutate | sorted · sort · Descending · reversed · reverse
+> import std/algorithm
+? Obtain an ascending copy of xs. | sorted returns a sequence. The original order remains available.
+var xs = @[3, 1, 2]
+let up = xs.«sorted()»
+= up | @[1, 2, 3]
+? Return a descending copy, naming the order argument. | Descending is an enum member. Named arguments use equals.
+let down = xs.sorted(«order = Descending»)
+= down | @[3, 2, 1]
+? Reverse the original order into a new sequence. | reversed reads from the opposite end. It does not compare elements.
+let back = xs.«reversed()»
+= back | @[2, 1, 3]
+? Sort xs in ascending order in place. | sort is the mutating form and requires a variable.
+xs.«sort()»
+= xs | @[1, 2, 3]
+? Reverse slots zero and one in place. | The two positions passed to reverse are inclusive.
+xs.«reverse(0, 1)»
+= xs | @[2, 1, 3]
+! 1 | sort() | The mutating procedure has no sequence result for up.
+
+@@ Bounds and comparisons | lowerBound · upperBound · binarySearch · cmp · sortedByIt
+> import std/algorithm
+? Find the first insertion position for 3. | lowerBound locates the first value greater than or equal to the key in an ascending sequence.
+let xs = [1, 3, 3, 7]
+let lo = xs.«lowerBound(3)»
+= lo | 1
+? Find the insertion position after the threes. | upperBound locates the first value strictly greater. Subtract the lower bound to count the run.
+let hi = xs.«upperBound(3)»
+= (hi, hi - lo) | (3, 2)
+? Search the sorted array for 5. | binarySearch returns -1 on a miss. Do not use that value as an index.
+let pos = xs.«binarySearch(5)»
+= pos | -1
+? Compare 3 with itself using the ordinary three-way comparison. | A comparator returns zero for a tie, a negative result for less and a positive one for greater.
+let tie = «cmp(3, 3)»
+= tie | 0
+? Order the strings by length with it as the current value. | sortedByIt returns a copy ordered by the expression. Equal keys retain their input order.
+let words = @["bb", "c", "aa"]
+let byLen = words.«sortedByIt(it.len)»
+= byLen | @["c", "bb", "aa"]
+
+@@ Collect and map | collect · initHashSet · initTable · map · lambda argument
+> import std/[sugar, sequtils, sets, tables]
+? Start a sequence comprehension with collect. | A bare final expression supplies an element. Each iteration contributes one value here.
+let squares = «collect:»
+  for x in 1..3: x * x
+= squares | @[1, 4, 9]
+? Emit x only on odd iterations. | Put the if inside the loop. Iterations that skip the expression add nothing.
+let odds = collect:
+  for x in 1..4:
+    «if x mod 2 == 1:» x
+= odds | @[1, 3]
+? Use a set element expression to collect parity values. | Braces without a colon supply an element to the set initializer.
+let parity = collect(initHashSet):
+  for x in 1..4: «{x mod 2}»
+= parity.len | 2
+? Emit an entry whose key is x and value is x squared. | A colon inside the braces turns the expression into a key-value entry.
+let sq = collect(initTable):
+  for x in 1..3: «{x: x * x}»
+= sq[3] | 9
+? Map odds with a one-argument arrow adding 1. | map takes a callable. The fat arrow comes from sugar and names its parameter explicitly.
+let ys = odds.«map(x => x + 1)»
+= ys | @[2, 4]

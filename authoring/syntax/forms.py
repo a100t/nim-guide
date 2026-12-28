@@ -5,11 +5,13 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import re
+import os
+import shutil
 import subprocess
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-EDITION = 'nim-v8'
+EDITION = 'nim-v9'
 VERSION = '2.4.2'
 GAP = '___'
 
@@ -19,6 +21,8 @@ class Form:
     prompt: str
     note: str
     marked: str
+    expression: str = ''
+    expected: str = ''
 
     @property
     def answer(self):
@@ -43,6 +47,17 @@ class Form:
     def blank(self):
         return self.marked.replace(self.line, self.line[:len(self.line)-len(self.line.lstrip())]+GAP)
 
+    @property
+    def cue(self):
+        # Retain identifiers and literals outside the tested span, never its punctuation.
+        start = self.line.index('«') - (len(self.line) - len(self.line.lstrip()))
+        end = start + len(self.answer)
+        tokens = re.finditer(r'''"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])'|\w+''', self.full)
+        return ' · '.join(m[0] for m in tokens if m.end() <= start or m.start() >= end)
+
+    def assertion(self, hide=False):
+        return f'doAssert ({self.expression}) == ({GAP if hide else self.expected})'
+
 
 @dataclass
 class Sheet:
@@ -52,6 +67,7 @@ class Sheet:
     keys: list
     forms: list
     trap: tuple | None
+    imports: str = ''
 
     @property
     def filename(self):
@@ -59,15 +75,22 @@ class Sheet:
 
     def source(self, mode='answer'):
         parts = [f'# {self.n:02} / {self.title}']
+        if self.imports:
+            parts.append(self.imports)
         for i, form in enumerate(self.forms, 1):
             code = form.code
+            cue = ''
             if mode == 'gap':
                 code = form.replace(GAP)
             if mode == 'line':
                 code = form.blank
+                if form.cue:
+                    cue = f'\n# Given: {form.cue}'
             if mode == 'reject' and self.trap and self.trap[0] == i:
                 code = form.replace(self.trap[1])
-            parts.append(f'# {i}. {form.prompt}\n{code}')
+            if form.expected:
+                code += '\n' + form.assertion(mode == 'result')
+            parts.append(f'# {i}. {form.prompt}{cue}\n{code}')
         return '\n\n'.join(parts) + '\n'
 
 
@@ -79,13 +102,18 @@ def read_sheets():
         for entry in entries:
             body, *bad = entry.strip().split('\n! ')
             header, *items = body.split('\n? ')
+            header, _, imports = header.partition('\n> ')
             title, keys = header.split(' | ')
+            assert not imports or imports.startswith('import std/'), title
             forms = []
             for item in items:
                 desc, marked = item.rstrip().split('\n',1)
                 prompt, note = desc.split(' | ')
                 assert marked.count('«') == marked.count('»') == 1, marked
-                f = Form(prompt, note, marked)
+                marked, _, check = marked.partition('\n= ')
+                assert bool(check) == bool(imports), (title, prompt)
+                f = Form(prompt, note, marked, *check.split(' | ')) if check else Form(prompt,note,marked)
+                assert not check or (f.expression and f.expected and GAP not in check), check
                 assert f.answer and '\n' not in f.answer and f.answer == f.answer.strip(), f
                 assert GAP not in f.code and f.blank.count(GAP) == 1 and f.replace(GAP).count(GAP) == 1
                 assert max(map(len,f.code.splitlines())) <= 50, f
@@ -96,7 +124,7 @@ def read_sheets():
                 index, wrong, why = bad[0].split(' | ')
                 trap = (int(index), wrong, why)
                 assert 1 <= trap[0] <= 5 and wrong != forms[trap[0]-1].answer
-            result.append(Sheet(len(result)+1, group.strip(), title, keys.split(' · '), forms, trap))
+            result.append(Sheet(len(result)+1, group.strip(), title, keys.split(' · '), forms, trap, imports))
     return result
 
 
@@ -124,6 +152,28 @@ def check(sheet, version):
             marker.touch()
 
 
+def runner(sheets):
+    return ''.join(f'import answer/{s.filename[:-4]}\n' for s in sheets if s.imports)
+
+
+def check_results(sheets):
+    library = [s for s in sheets if s.imports]
+    if not library:
+        return
+    with TemporaryDirectory(dir=ROOT/'.checks') as tmp:
+        folder = Path(tmp)
+        (folder/'answer').mkdir()
+        for s in library:
+            (folder/'answer'/s.filename).write_text(s.source(), encoding='utf8', newline='\n')
+        (folder/'library.nim').write_text(runner(library), encoding='utf8', newline='\n')
+        flags = ['--colors:off','--hints:off','--warnings:off','--skipUserCfg:on','--skipParentCfg:on',
+                 '--mm:orc','--threads:on','--parallelBuild:1',f'--nimcache:{ROOT / ".checks" / "lib-cache"}']
+        if os.name == 'nt' and shutil.which('gcc'):
+            flags.append(f'--gcc.path:{Path(shutil.which("gcc")).parent}')
+        subprocess.run(['nim','c','-r',*flags,'library.nim'], cwd=folder, check=True, timeout=240)
+    print(sum(len(s.forms) for s in library), 'library assertions passed')
+
+
 if __name__ == '__main__':
     version = subprocess.check_output(['nim','--version'], text=True)
     assert f'Version {VERSION} ' in version, version
@@ -134,3 +184,4 @@ if __name__ == '__main__':
     if issues:
         raise SystemExit('\n'.join(issues))
     print(version.splitlines()[0], len(sheets), 'sheets,', len(sheets)*5, 'forms,', sum(bool(s.trap) for s in sheets), 'checked rejections')
+    check_results(sheets)

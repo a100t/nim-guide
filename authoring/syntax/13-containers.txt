@@ -1,0 +1,114 @@
+Tables, sets & queues
+@@ Table literals and lookup | toTable · hasKey · getOrDefault · Table · del
+> import std/tables
+? Turn the key-value literal into a table with a dot call. | Each colon separates a key from a value. The literal supplies pairs; toTable builds the lookup structure.
+var t = {"a": 2, "b": 3}.«toTable»
+= t.len | 2
+? Add 4 to the existing value at key a. | Square brackets on a mutable table expose the stored value. A missing key would raise KeyError on this read.
+«t["a"] += 4»
+= t["a"] | 6
+? Test for key c with a named method. | hasKey reports presence independently of the stored value.
+let present = t.«hasKey("c")»
+= present | false
+? Read key c with an explicit fallback of 9. | The fallback is returned without inserting a new key. Check the length too.
+let value = t.«getOrDefault("c", 9)»
+= (value, t.len) | (9, 2)
+? Remove key b without retrieving the value. | del takes the key. A missing key is harmless here.
+t.«del("b")»
+= "b" in t | false
+! 3 | hasKey('c') | The key type is string. A one-byte char has a different type.
+
+@@ Writable table slots | initTable · hasKeyOrPut · mgetOrPut · withValue · Table.pop
+> import std/tables
+? Create an empty table from string to int. | Put both types inside the bracket list before the constructor's parentheses.
+var t = «initTable[string, int]()»
+= t.len | 0
+? Add key a with value 3 only if absent and report prior membership. | hasKeyOrPut returns true for a key that already existed. False here means insertion took place.
+let existed = t.«hasKeyOrPut("a", 3)»
+= (existed, t["a"]) | (false, 3)
+? Add 2 through the slot for a, using 0 as the initial value if absent. | mgetOrPut returns a writable slot. Its default does not replace an existing value.
+t.«mgetOrPut("a", 0)» += 2
+= t["a"] | 5
+? Bind a pointer p to the slot at a if it exists. | withValue introduces the name inside its body. Empty brackets dereference that pointer.
+t.«withValue("a", p)»:
+  p[] *= 2
+= t["a"] | 10
+? Extract and remove key a into the variable n. | pop returns success separately from the value written through its second argument.
+var n: int
+let ok = t.«pop("a", n)»
+= (ok, n, t.len) | (true, 10, 0)
+! 5 | pop("a", 0) | The destination must be writable. A literal cannot receive the value.
+
+@@ Order and frequency | toOrderedTable · keys · values · toCountTable · CountTable.inc
+> import std/[tables, sequtils]
+? Keep the insertion order of b and then a. | The ordered table constructor preserves the initial order of these distinct keys.
+var t = {"b": 3, "a": 1}.«toOrderedTable»
+= t.len | 2
+? Collect the table's key iterator into a sequence. | toSeq materializes the keys in traversal order.
+let names = «toSeq(t.keys)»
+= names | @["b", "a"]
+? Collect the values after updating b. | Replacing the value at an existing key keeps its position in an ordered table.
+t["b"] = 9
+let nums = «toSeq(t.values)»
+= nums | @[9, 1]
+? Count occurrences of the characters in the array. | toCountTable starts unseen keys at zero. The same subscript reads both existing and absent counts.
+var c = ['x', 'y', 'x'].«toCountTable»
+= (c['x'], c['z']) | (2, 0)
+? Increase the count of y by 3. | The second argument of inc is a delta, not an absolute count.
+c.«inc('y', 3)»
+= c['y'] | 4
+
+@@ Hash sets | toHashSet · incl · excl · containsOrIncl · intersection
+> import std/sets
+? Create a hash set from the repeated strings. | toHashSet keeps one member for each distinct value. Its traversal order is unspecified.
+var s = ["a", "b", "a"].«toHashSet»
+= s.len | 2
+? Add c using the set insertion method. | incl is idempotent. Calling it again with c would leave the size unchanged.
+s.«incl("c")»
+= "c" in s | true
+? Insert d and test whether it had already been present. | containsOrIncl returns prior membership. The separate membership check sees the updated set.
+let old = s.«containsOrIncl("d")»
+= (old, "d" in s) | (false, true)
+? Exclude b using a method call. | excl removes a member if present. The other keys survive.
+s.«excl("b")»
+= s.len | 3
+? Intersect s with the set containing b and c using the infix operator. | The star forms a new set of shared members. Compare sets directly rather than comparing iteration order.
+let common = s «*» ["b", "c"].toHashSet
+= common | ["c"].toHashSet
+! 2 | incl('c') | This set holds strings rather than characters.
+
+@@ Deque ends | toDeque · addFirst · addLast · popFirst · popLast
+> import std/deques
+? Turn the array into a deque. | toDeque preserves the source order. Index zero denotes the first element.
+var q = [2, 3].«toDeque»
+= q[0] | 2
+? Prepend 1. | addFirst inserts at the front. peekFirst reads the front without removing it.
+q.«addFirst(1)»
+= q.peekFirst | 1
+? Append 4 at the other end. | addLast extends the back. peekLast reads the new final element.
+q.«addLast(4)»
+= q.peekLast | 4
+? Remove the first value and save it as a. | popFirst both returns and removes the head. It requires a nonempty deque.
+let a = q.«popFirst()»
+= (a, q.len) | (1, 3)
+? Remove the final value and save it as b. | popLast consumes the tail. The original two values are now at the ends again.
+let b = q.«popLast()»
+= (b, q.peekFirst, q.peekLast) | (4, 2, 3)
+
+@@ Heap operations | toHeapQueue · push · HeapQueue.pop · pushpop · replace
+> import std/heapqueue
+? Build a minimum heap from the array using dot syntax. | Index zero holds the smallest element. The remaining slots need not be in sorted order.
+var h = [5, 2, 4].«toHeapQueue»
+= h[0] | 2
+? Insert 1 into h. | push restores heap order after inserting an element.
+h.«push(1)»
+= h[0] | 1
+? Retrieve and remove the smallest element. | pop takes no index. The next minimum moves to slot zero.
+let a = h.«pop()»
+= (a, h[0]) | (1, 2)
+? Push 0 and then pop the minimum in one operation. | pushpop returns the smaller of the incoming value and the old minimum. Here 0 leaves immediately.
+let b = h.«pushpop(0)»
+= (b, h[0]) | (0, 2)
+? Remove the old minimum and then insert 0 in one operation. | replace always returns the old minimum. Reversing the operation order changes both values.
+let c = h.«replace(0)»
+= (c, h[0]) | (2, 0)

@@ -45,3 +45,19 @@ Arrows and callable types
 () | Make, invoke, pass | 44.2 44.3 44.5
 []= | Indexed assignment | 48.1 48.2 48.3
 | | Alternatives in a type class | 39.2 39.3
+
+Return a copy or mutate
+sort | Copy, then in-place form | 70.1 70.4
+reverse | Return a copy or change a slice | 70.3 70.5
+it | Return a sequence or edit its slots | 68.1 68.4
+if | Select into a copy or filter in place | 68.2 68.3
+text | Return a string or edit the variable | 62.4 62.5
+slot | Read a default or insert one | 73.4 74.3
+
+Similar standard-library calls
+split | Whitespace runs or one separator | 61.2 61.3
+int | Whole string or consumed prefix | 63.1 66.1
+% | JSON literal or single value | 81.1 81.2
+map | Ordinary or optional result | 79.4 79.5
+pop | Insert first or remove first | 78.4 78.5
+{} | JSON subscript or optional path | 80.2 80.4

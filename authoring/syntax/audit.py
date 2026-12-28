@@ -5,7 +5,7 @@ import sys
 from zipfile import ZipFile
 import pymupdf as pdf
 from playwright.sync_api import sync_playwright
-from build import ZIP, MODES, kit, chunks, marks, terms
+from build import ZIP, MODES, kit, chunks, marks, terms, library, modes
 from forms import ROOT, EDITION, GAP, read_sheets
 
 
@@ -23,7 +23,10 @@ def check_book(sheets):
     pages = len(doc)
     start = 1 + len(chunks(sheets,12))
     index = start + 2*len(sheets) + len(list(marks(sheets)))
-    assert pages == len(doc.get_toc()) == index+len(chunks(terms(sheets),30))
+    directory = index+len(chunks(terms(sheets),30))
+    lib = [s for s in sheets if s.imports]
+    results = directory + len(chunks(lib,12))
+    assert pages == len(doc.get_toc()) == results+len(lib)
     links = 0
     for p in doc:
         targets = p.get_links()
@@ -43,11 +46,26 @@ def check_book(sheets):
         assert ref.number in [l['page'] for l in test.get_links()]
         for page,drill in [(ref,False),(test,True)]:
             text = compact(page.get_text())
+            if s.imports:
+                assert compact(s.imports) in text
             for f in s.forms:
                 body = f.replace(GAP) if drill else f.code
                 assert compact(body) in text, (s.n,body,text[:450])
+                if f.expected:
+                    assert compact(f.assertion()) in text, (s.n,f.assertion())
             if drill:
                 assert text.count(GAP) == 5, s.title
+    for i,s in enumerate(lib):
+        reference = start+s.n-1
+        entry = doc[directory+library(sheets).index(s)//12]
+        result = doc[results+i]
+        assert reference in [l['page'] for l in entry.get_links()]
+        assert reference in [l['page'] for l in result.get_links()]
+        assert result.number in [l['page'] for l in doc[reference].get_links()]
+        text = compact(result.get_text())
+        assert text.count(GAP)==5 and compact(s.imports) in text
+        for f in s.forms:
+            assert compact(f.assertion(True)) in text, s.title
     print(pages,'pages,',links,'links,',len(expected),'ZIP entries checked')
 
 
@@ -61,12 +79,16 @@ def check_site(sheets):
         page.goto(site.as_uri())
         assert page.locator('script').count()==0
         assert not page.locator('a[href^="#"]').evaluate_all('links => links.map(a => a.hash.slice(1)).filter(id => !document.getElementById(id))')
-        assert page.locator('.sheet section .answer pre').all_text_contents()==[f.code for s in sheets for f in s.forms]
+        assert page.locator('.sheet section .answer pre:first-child').all_text_contents()==[f.code for s in sheets for f in s.forms]
+        assert page.locator('.sheet .import pre').all_text_contents()==[s.imports for s in sheets if s.imports]
+        assert page.locator('.sheet .answer .check').all_text_contents()==[f.assertion() for s in sheets if s.imports for f in s.forms]
+        assert page.locator('.result .check').all_text_contents()==[f.assertion(True) for s in sheets if s.imports for f in s.forms]
+        assert page.locator('.cue code').all_text_contents()==[f.cue for s in sheets for f in s.forms if f.cue]
         files = page.locator('a[download]').evaluate_all('links => links.map(a=>[a.download,a.href.split(",")[1]])')
         assert b64decode(files[0][1]) == (ROOT/ZIP).read_bytes()
         assert [(a,b64decode(b).decode()) for a,b in files[1:]] == [
-            (f'{m}{s.n:02}.nim',s.source(m)) for s in sheets for m in MODES]
-        keys = [item for s in sheets for f in s.forms for item in (f.answer,f.full)]
+            (f'{m}{s.n:02}.nim',s.source(m)) for s in sheets for m in modes(s)]
+        keys = [item for s in sheets for f in s.forms for item in (f.answer,f.full,f.expected) if item]
         fields = page.locator('.practice input')
         assert fields.count()==len(keys)
         bad = fields.evaluate_all('''(fields,keys)=>fields.flatMap((input,i)=>{
@@ -94,6 +116,19 @@ def check_site(sheets):
         first.locator('button').click()
         assert first.locator('section .answer').first.is_visible()
         assert not first.locator('.practice input:valid').count()
+        page.locator('nav a[href="#library"]').click()
+        page.locator('.catalog a[href="#s68"]').click()
+        sheet = page.locator('#s68')
+        sheet.locator('input[value=result]').check()
+        assert sheet.locator('.result .check').first.is_visible()
+        assert not sheet.locator('.answer .check').first.is_visible()
+        for i,f in enumerate(sheets[67].forms):
+            sheet.locator('.result input').nth(i).fill(f.expected)
+        assert '5 / 5' in sheet.locator('.intro.result').evaluate('e=>getComputedStyle(e,"::after").content')
+        sheet.locator('.result input').first.fill('0')
+        assert '5 / 5' not in sheet.locator('.intro.result').evaluate('e=>getComputedStyle(e,"::after").content')
+        sheet.locator('.result details summary').first.click()
+        assert sheet.locator('.result .solution pre').first.is_visible()
         with page.expect_download() as downloaded:
             page.locator('nav a[download]').click()
         assert downloaded.value.path().read_bytes()==(ROOT/ZIP).read_bytes()
