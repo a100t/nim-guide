@@ -11,6 +11,7 @@ from forms import HERE, ROOT, EDITION, VERSION, GAP, read_sheets, runner
 
 ZIP = EDITION + '-examples.zip'
 MODES = ('answer','gap','line','result')
+LABELS = dict(zip(MODES, ('Forms','Gaps','Lines','Results')))
 NUMBER = EDITION.split('-v')[1].zfill(2)
 lexer = NimrodLexer(stripnl=False)
 formatter = HtmlFormatter(nowrap=True)
@@ -82,7 +83,21 @@ def code(text):
     return '<pre>'+highlight(text,lexer,formatter).rstrip()+'</pre>'
 
 
+def reveal(name, kind, label, body):
+    # Unlike <details>, these controls participate in native form reset.
+    return (f'<div class="reveal {kind}"><input type="checkbox" id="{name}">'
+            f'<label for="{name}">{label}</label><div>{body}</div></div>')
+
+
+def field(key, label, placeholder):
+    pattern = ''.join(f'\\u{ord(c):04x}' for c in key)
+    return (f'<input type="text" aria-label="{escape(label)}" spellcheck="false" autocomplete="off" '
+            f'autocorrect="off" autocapitalize="off" required pattern="{pattern}" placeholder="{escape(placeholder)}">'
+            '<span class="feedback"></span>')
+
+
 def drill(s, i, f, mode):
+    identity = f'{mode}-{s.n}-{i}'
     hint = cue = ''
     prompt = f.prompt
     if mode == 'gap':
@@ -91,29 +106,46 @@ def drill(s, i, f, mode):
         task, key, placeholder = f.blank, f.full, 'Entire line, without indentation'
         if f.cue:
             cue = f'<p class="cue">Given: <code>{escape(f.cue)}</code></p>'
-        hint = f'<details class="hint"><summary>Show the frame</summary>{code(f.line.strip().replace("«"+f.answer+"»",GAP))}</details>'
+        hint = reveal('h-'+identity,'hint','Line frame',code(f.line.strip().replace('«'+f.answer+'»',GAP)))
     else:
         task, key, placeholder = f.code, f.expected, 'Right-hand side in Nim syntax'
         prompt = 'Predict the missing value.'
-    # HTML patterns use Unicode Sets syntax. Escape punctuation, including brackets and quotes.
-    pattern = ''.join(f'\\u{ord(c):04x}' for c in key)
     check = f'<pre class="check">{escape(f.assertion(mode=="result"))}</pre>' if f.expected else ''
     solution = code(f.assertion()) if mode=='result' else code(f.code)
-    return f'''<div class="{mode} practice"><p>{escape(prompt)}</p>{cue}{code(task)}{check}
-<input type="text" aria-label="{s.n}.{i} {mode}" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" required pattern="{pattern}" placeholder="{placeholder}">
-<span class="feedback"></span>{hint}
-<details class="solution"><summary>Reveal {'result' if mode=='result' else 'form'}</summary>{solution}<p>{escape(f.note)}</p></details></div>'''
+    answer = reveal('a-'+identity,'solution','Result' if mode=='result' else 'Form',solution+'<p>'+escape(f.note)+'</p>')
+    return (f'<div class="{mode} practice"><p>{escape(prompt)}</p>{cue}{code(task)}{check}'
+            + field(key,f'{s.n}.{i} {mode}',placeholder) + hint + answer + '</div>')
 
 
-def sheet_html(s, total):
-    choices = ''.join(f'<label><input type="radio" name="mode" value="{m}" {"checked" if m=="answer" else ""}><span>{label}</span></label>'
-                      for m,label in zip(modes(s),['Forms','Gaps','Lines','Results']))
-    parts = [f'''<form class="sheet" id="s{s.n}"><small>{s.n:02} / {escape(s.group)}</small>
+def route(sheet, mode):
+    return ('s' if mode=='answer' else mode)+str(sheet.n)
+
+
+def tracker(count):
+    return '<div class="tracker" aria-label="Exact matches by question">' + ''.join(
+        f'<span>{i+1}</span>' for i in range(count))+'</div>'
+
+
+def track_styles(count):
+    return '\n'.join(
+        f'form:has(.show-{m}:target):has(>section:nth-of-type({i}) .{m} input[type=text]:valid) .tracker span:nth-child({i})'
+        '{background:var(--sea);color:white}' for i in range(1,count+1) for m in MODES[1:])
+
+
+def practice_link(s):
+    return '<div class="pick">' + ''.join(link(route(s,m), LABELS[m]) for m in modes(s)) + '</div>'
+
+
+def sheet_html(s, routes):
+    anchors = ''.join(f'<span class="route show-{m}" id="{route(s,m)}"></span>' for m in modes(s)[1:])
+    choices = ''.join(f'<a class="to-{m}" href="#{route(s,m)}">{LABELS[m]}</a>' for m in modes(s))
+    parts = [f'''<form class="sheet" id="s{s.n}" autocomplete="off">{anchors}<small>{s.n:02} / {escape(s.group)}</small>
 <h2>{escape(s.title)}</h2><div class="modes">{choices}</div>
 <div class="gap intro">Fill the blank. Use the exact spacing in the form.</div>
 <div class="line intro">Write the whole line. Given words are in order. Keep internal spaces and omit indentation.</div>''']
     if s.imports:
         parts.append(f'<div class="result intro">Complete the right-hand side of each assertion using the spelling in Forms. Include quotes on strings.</div><div class="import">{code(s.imports)}<small>Five steps · bindings carry forward</small></div>')
+    parts.append(tracker(5))
     for i, f in enumerate(s.forms,1):
         check = f'<pre class="check">{escape(f.assertion())}</pre>' if f.expected else ''
         parts.append(f'<section id="f{s.n}-{i}"><b>{s.n:02}.{i}</b><div class="answer">{code(f.code)}{check}<p>{escape(f.note)}</p></div>')
@@ -129,8 +161,14 @@ def sheet_html(s, total):
         parts.append(f'<a class="{mode}" download="{mode}{s.n:02}.nim" href="data:text/plain;base64,{src}">{mode}{s.n:02}.nim ↓</a>')
     parts.append('<button type="reset">Reset sheet</button></div>')
     home = link('library','Stdlib') if s.imports else link('map','Sheets')
-    parts.append('<footer>'+link(f's{s.n-1}' if s.n>1 else 'map','← Back') + home +
-                 link(f's{s.n+1}' if s.n<total else 'marks','Next →')+'</footer></form>')
+    for m in modes(s):
+        sequence = routes[m]
+        pos = sequence.index(s)
+        prev = route(sequence[pos-1],m) if pos else 'map'
+        nxt = route(sequence[pos+1],m) if pos+1 < len(sequence) else 'map'
+        parts.append(f'<div class="{m}"><footer>'+link(prev,'← Back') + home +
+                     link(nxt,'Next →' if nxt!='map' else 'Finish')+'</footer></div>')
+    parts.append('</form>')
     return '\n'.join(parts)
 
 
@@ -138,24 +176,25 @@ def html(sheets):
     with ZipFile(ROOT/ZIP,'w') as archive:
         for name, body in kit(sheets):
             archive.writestr(ZipInfo(name),body.encode(),compress_type=ZIP_DEFLATED)
-    css = (HERE/'trainer.css').read_text(encoding='utf8')
+    css = (HERE/'trainer.css').read_text(encoding='utf8') + '\n' + track_styles(5)
+    routes = {m:[s for s in sheets if m in modes(s)] for m in MODES}
     out = [f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nim {VERSION} · Syntax and standard library</title><style>{css}</style>
 <nav>{link('map','Sheets')}{link('library','Stdlib')}{link('marks','Symbols')}{link('terms','A–Z')}
 <a download="{ZIP}" href="data:application/zip;base64,{data((ROOT/ZIP).read_bytes())}">ZIP ↓</a></nav>
 <main><header id="map"><small>Nim {VERSION}  /  Syntax {NUMBER}</small><h1>Write it from memory.</h1>
-<p>Fill a gap. Write the line. Predict the result of a library call.</p>
-<div class="start">{link('s1','Start 01 →')}{link('library','Standard library')}</div></header>
-<p class="guide">{len(sheets)*5} forms · {len(sheets)} sheets. Switch modes at the top of any sheet. The trainer checks spelling, including spaces. Use <code>nim check</code> for other valid spellings.</p><div class="grid">''']
+<p>Start from a blank. Move through the sheets in the same mode.</p>
+<div class="start">{link('gap1','Gaps →')}{link('line1','Lines →')}{link(route(routes['result'][0],'result'),'Results →')}</div></header>
+<p class="guide">{len(sheets)*5} forms · {len(sheets)} sheets. Choose Forms to study, Gaps to recall tokens or Lines to write from memory. The trainer checks exact spellings. Nim may accept other forms.</p><div class="grid">''']
     for group in chunks([s for s in sheets if not s.imports],6):
         out.append(f'<div><h3>{escape(group[0].group)}</h3>')
-        out.extend(link(f's{s.n}',f'{s.n:02}   {s.title}') for s in group)
+        out.extend(f'<div class="topic"><strong>{s.n:02} · {escape(s.title)}</strong>{practice_link(s)}</div>' for s in group)
         out.append('</div>')
     out.append('</div><h2 id="library">Standard library</h2><p>Choose an import. Each sheet has five calls and five executable checks. Use Results to hide the expected values.</p><div class="catalog">')
     for s in library(sheets):
-        out.append(f'<a href="#s{s.n}"><small>{s.n:02}</small> {escape(s.title)}<code>{escape(s.imports)}</code></a>')
+        out.append(f'<div class="topic"><strong>{s.n:02} · {escape(s.title)}</strong><code>{escape(s.imports)}</code>{practice_link(s)}</div>')
     out.append('</div>')
-    out.extend(sheet_html(s,len(sheets)) for s in sheets)
+    out.extend(sheet_html(s,routes) for s in sheets)
     out.append('<h2 id="marks">Symbols</h2>')
     for name, entries in marks(sheets):
         out.append(f'<h3>{escape(name)}</h3>')
@@ -187,7 +226,8 @@ def book(sheets):
     lookup = compare + len(symbols)
     directory = lookup + len(index)
     results = directory + len(modules)
-    pages = results + len(lib) - 1
+    lines = results + len(lib)
+    pages = lines + len(sheets) - 1
     out = [f'#set document(title: "Nim {VERSION} · Syntax", date: none)',
            f'#let version = "{VERSION}"\n#let edition = "{EDITION}"',
            f'#let toc = 2\n#let practice = {practice}\n#let compare = {compare}\n#let terms = {lookup}\n#let pages = {pages}',
@@ -216,6 +256,7 @@ def book(sheets):
     tag(start, f'Forms  ·  {len(sheets)*5} spellings', True)
     tag(directory, f'Standard library  ·  {len(lib)} sheets by import', True)
     tag(practice, 'Drills  ·  fill the missing syntax', True)
+    tag(lines, 'Lines  ·  write from memory', True)
     tag(results, f'Results  ·  {len(lib)*5} checked expressions', True)
     tag(compare, 'Symbols  ·  compare the same mark', True)
     tag(lookup, 'A–Z  ·  jump to a form', True)
@@ -237,6 +278,7 @@ def book(sheets):
         end()
     def sheet_page(s, mode, first, pos):
         drill = mode == 'Drill'
+        line = mode == 'Lines'
         predict = mode == 'Results'
         begin(f'{mode} {s.n:02}   /   {s.group}',s.title)
         assert page == first + pos
@@ -247,11 +289,14 @@ def book(sheets):
             out.append('#text("Use the bindings in order. Fill each right-hand side.")' if predict else '#text("Read from top to bottom. Bindings carry forward.")')
         for i,f in enumerate(s.forms,1):
             out.append(f'#bar("{s.n:02}.{i}")')
-            out.append(f'#listing({q(f.replace(GAP) if drill else f.code)})')
+            task = f.blank if line else f.replace(GAP) if drill else f.code
+            out.append(f'#listing({q(task)})')
             if f.expected:
                 out.append(f'#listing({q(f.assertion(predict))}, dark: false)')
             if not predict:
-                out.append(f'#text({q(f.prompt if drill else f.note)})\n')
+                out.append(f'#text({q(f.prompt if drill or line else f.note)})\n')
+            if line and f.cue:
+                out.append(f'#text(size: 11.6pt, fill: sea, {q("Given: "+f.cue)})\n')
         if s.trap and mode=='Forms':
             i,wrong,why = s.trap
             f = s.forms[i-1]
@@ -259,6 +304,10 @@ def book(sheets):
             out.append(f'#listing({q(f.line.strip().replace("«"+f.answer+"»",wrong))}, dark: false)')
             out.append(f'#note[#text({q(why)})]')
         tag(alt,'Practice these five forms' if mode=='Forms' else 'Check the answers',True)
+        if not line:
+            tag(lines+s.n-1,'Write the five lines from memory')
+        else:
+            tag(practice+s.n-1,'Show the frames')
         if s.imports:
             if not predict:
                 tag(results+lib.index(s),'Predict these five results')
@@ -295,9 +344,13 @@ def book(sheets):
         end()
     for i,s in enumerate(lib):
         sheet_page(s,'Results',results,i)
+    for i,s in enumerate(sheets):
+        sheet_page(s,'Lines',lines,i)
     assert page == pages
     (ROOT/(EDITION+'.typ')).write_text('\n'.join(out)+'\n', encoding='utf8',newline='\n')
-    print('Forms',start,'drills',practice,'symbols',compare,'index',lookup,'library',directory,'results',results,'pages',pages)
+    print('Forms',start,'drills',practice,'symbols',compare,'index',lookup,'library',directory,'results',results,'lines',lines,'pages',pages)
+    return dict(forms=start, gaps=practice, symbols=compare, index=lookup, library=directory,
+                results=results, lines=lines, pages=pages)
 
 
 if __name__ == '__main__':

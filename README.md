@@ -1,68 +1,53 @@
-# Nim 2.4.2 · Syntax and standard library
+# Nim 2.4.2 · Syntax & standard library
 
-**[Download the offline trainer](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v9.html)** · [PDF](nim-v9.pdf) · [Nim drill files](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v9-examples.zip) · [Typst](nim-v9.typ)
+**[Download the offline trainer](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v10.html)** · [308-page PDF](nim-v10.pdf) · [Nim practice kit](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v10-examples.zip) · [Typst](nim-v10.typ)
+
+**v10** · Start a drill before seeing the answer. Includes 84 whole-line PDF sheets, direct practice links and per-mode feedback.
+
+Open the downloaded HTML or `index.html` locally. Choose a mode beside any sheet. **Next** keeps that mode. Correct answers light up the numbered markers. **Reset sheet** clears answers and closes reveals. No JavaScript or network connection is required.
+
+[Forms](nim-v10.pdf#page=9) | [Gaps](nim-v10.pdf#page=93) | [Lines](nim-v10.pdf#page=225) | [Imports](nim-v10.pdf#page=199) | [Results](nim-v10.pdf#page=201) | [Symbols](nim-v10.pdf#page=177) | [A–Z](nim-v10.pdf#page=185)
 
 ```nim
 import std/sequtils
-
 var xs = @[1, 2, 3]
 let zs = xs.filterIt(it > 1)
-doAssert zs == @[2, 3]
 doAssert xs == @[1, 2, 3]
-```
-
-`filterIt` returns a new sequence. `it` is the current element.
-
-```nim
 xs.keepItIf(it > 1)
-doAssert xs == @[2, 3]
+doAssert xs == zs
 ```
 
-`keepItIf` changes `xs` in place. [Study the five forms](nim-v9.pdf#page=76) · [Fill the gaps](nim-v9.pdf#page=160) · [Predict the results](nim-v9.pdf#page=208)
+`filterIt` returns a new sequence. `keepItIf` changes the receiver. [Compare the spellings](nim-v10.pdf#page=76) · [Predict their results](nim-v10.pdf#page=208)
 
-## Standard library
+## Pick a sheet
 
-Each sheet starts with the import. The five expressions share bindings and run in order. Each check appears directly below its expression.
+| Sheets | Topic | Forms | Gaps | Lines | Results |
+| --- | --- | --- | --- | --- | --- |
+| 01–06 | Declarations & literals | [p. 9](nim-v10.pdf#page=9) | [p. 93](nim-v10.pdf#page=93) | [p. 225](nim-v10.pdf#page=225) | — |
+| 07–12 | Expressions & calls | [p. 15](nim-v10.pdf#page=15) | [p. 99](nim-v10.pdf#page=99) | [p. 231](nim-v10.pdf#page=231) | — |
+| 13–18 | Control flow | [p. 21](nim-v10.pdf#page=21) | [p. 105](nim-v10.pdf#page=105) | [p. 237](nim-v10.pdf#page=237) | — |
+| 19–24 | Built-in types | [p. 27](nim-v10.pdf#page=27) | [p. 111](nim-v10.pdf#page=111) | [p. 243](nim-v10.pdf#page=243) | — |
+| 25–30 | Routine syntax | [p. 33](nim-v10.pdf#page=33) | [p. 117](nim-v10.pdf#page=117) | [p. 249](nim-v10.pdf#page=249) | — |
+| 31–36 | Objects & indirection | [p. 39](nim-v10.pdf#page=39) | [p. 123](nim-v10.pdf#page=123) | [p. 255](nim-v10.pdf#page=255) | — |
+| 37–42 | Generic syntax | [p. 45](nim-v10.pdf#page=45) | [p. 129](nim-v10.pdf#page=129) | [p. 261](nim-v10.pdf#page=261) | — |
+| 43–48 | Callables & operators | [p. 51](nim-v10.pdf#page=51) | [p. 135](nim-v10.pdf#page=135) | [p. 267](nim-v10.pdf#page=267) | — |
+| 49–54 | Templates & macros | [p. 57](nim-v10.pdf#page=57) | [p. 141](nim-v10.pdf#page=141) | [p. 273](nim-v10.pdf#page=273) | — |
+| 55–60 | Imports & pragmas | [p. 63](nim-v10.pdf#page=63) | [p. 147](nim-v10.pdf#page=147) | [p. 279](nim-v10.pdf#page=279) | — |
+| 61–66 | Text & conversion | [p. 69](nim-v10.pdf#page=69) | [p. 153](nim-v10.pdf#page=153) | [p. 285](nim-v10.pdf#page=285) | [p. 201](nim-v10.pdf#page=201) |
+| 67–72 | Sequences & ordering | [p. 75](nim-v10.pdf#page=75) | [p. 159](nim-v10.pdf#page=159) | [p. 291](nim-v10.pdf#page=291) | [p. 207](nim-v10.pdf#page=207) |
+| 73–78 | Tables, sets & queues | [p. 81](nim-v10.pdf#page=81) | [p. 165](nim-v10.pdf#page=165) | [p. 297](nim-v10.pdf#page=297) | [p. 213](nim-v10.pdf#page=213) |
+| 79–84 | Options, JSON & utilities | [p. 87](nim-v10.pdf#page=87) | [p. 171](nim-v10.pdf#page=171) | [p. 303](nim-v10.pdf#page=303) | [p. 219](nim-v10.pdf#page=219) |
 
-| Sheets | Modules | Forms | Gaps | Results |
-| --- | --- | --- | --- | --- |
-| 61–66 | `strutils`, `strformat`, `parseutils`, `strscans`, `unicode` | [p. 69](nim-v9.pdf#page=69) | [p. 153](nim-v9.pdf#page=153) | [p. 201](nim-v9.pdf#page=201) |
-| 67–72 | `sequtils`, `algorithm`, `sugar` | [p. 75](nim-v9.pdf#page=75) | [p. 159](nim-v9.pdf#page=159) | [p. 207](nim-v9.pdf#page=207) |
-| 73–78 | `tables`, `sets`, `deques`, `heapqueue` | [p. 81](nim-v9.pdf#page=81) | [p. 165](nim-v9.pdf#page=165) | [p. 213](nim-v9.pdf#page=213) |
-| 79–84 | `options`, `json`, `jsonutils`, `math`, `times`, `os` | [p. 87](nim-v9.pdf#page=87) | [p. 171](nim-v9.pdf#page=171) | [p. 219](nim-v9.pdf#page=219) |
+## Practice
 
-[Look up an import](nim-v9.pdf#page=199) · [Copy or mutate?](nim-v9.pdf#page=183) · [Similar calls](nim-v9.pdf#page=184)
+- **Gaps:** supply the missing tokens. **Lines:** type the complete target line, omitting leading indentation. Use the frame for a hint.
+- **Results:** fill in the right-hand side of each library assertion. The bindings on a sheet carry forward.
+- The trainer checks exact spelling. For alternatives, replace `___` in the extracted kit. Use `nim check line/s01.nim` for syntax and types or `nim c -r result/s68.nim` for executable checks. Run `nim c -r library.nim` for all library answers.
 
-## Train on five forms at a time
+84 sheets · 420 forms · 58 checked rejections · 120 library assertions. [Authoring notes](CONTEXT.md)
 
-Open the downloaded HTML in a browser, or open `index.html` locally.
+## Editions
 
-1. **Forms** — memorize the five spellings and the punctuation that distinguishes them.
-2. **Gaps** — supply the missing syntax in each expression or declaration.
-3. **Lines** — write the entire target line without leading indentation. The cue lists the other words and literals in order. **Show the frame** reveals the surrounding syntax.
-4. **Results** — on sheets 61–84, supply the missing right-hand side of each assertion. Include quotes on strings and the `@` prefix on sequence literals.
+- [v10](nim-v10.pdf) · [HTML](https://github.com/a100t/nim-guide/raw/refs/heads/main/nim-v10.html) · [ZIP](nim-v10-examples.zip) · Start a drill before seeing the answer. Includes 84 whole-line PDF sheets, direct practice links and per-mode feedback.
 
-The trainer checks the spelling and spacing shown in Forms. In the extracted kit, replace `___` in the file you want to practice. Use `nim check line/s01.nim` to check syntax and types, or `nim c -r result/s68.nim` to run your five assertions. A passing run is silent. Run `nim c -r library.nim` to check all 120 library answers.
-
-| Sheets | Syntax | Forms | Drills |
-| --- | --- | --- | --- |
-| 01–06 | Bindings, sections, numbers, strings, names | [p. 9](nim-v9.pdf#page=9) | [p. 93](nim-v9.pdf#page=93) |
-| 07–12 | Operators, grouping, calls, command syntax | [p. 15](nim-v9.pdf#page=15) | [p. 99](nim-v9.pdf#page=99) |
-| 13–18 | Branches, case arms, loop forms, exceptions | [p. 21](nim-v9.pdf#page=21) | [p. 105](nim-v9.pdf#page=105) |
-| 19–24 | Tuples, arrays, sequences, slices, sets, conversions | [p. 27](nim-v9.pdf#page=27) | [p. 111](nim-v9.pdf#page=111) |
-| 25–30 | Routine signatures, `var`, `lent`, `sink`, `varargs`, iterators | [p. 33](nim-v9.pdf#page=33) | [p. 117](nim-v9.pdf#page=117) |
-| 31–36 | Enums, objects, variants, `ref`, methods, pointers | [p. 39](nim-v9.pdf#page=39) | [p. 123](nim-v9.pdf#page=123) |
-| 37–42 | Generics, constraints, concepts, `typedesc`, `static` | [p. 45](nim-v9.pdf#page=45) | [p. 129](nim-v9.pdf#page=129) |
-| 43–48 | Procedure types, closures, `do`, arrows, operators, setters | [p. 51](nim-v9.pdf#page=51) | [p. 135](nim-v9.pdf#page=135) |
-| 49–54 | Templates, name binding, compile-time checks, macros | [p. 57](nim-v9.pdf#page=57) | [p. 141](nim-v9.pdf#page=141) |
-| 55–60 | Imports, exports, pragmas, effects, foreign and async declarations | [p. 63](nim-v9.pdf#page=63) | [p. 147](nim-v9.pdf#page=147) |
-
-**[Symbols](nim-v9.pdf#page=177)** · **[A–Z](nim-v9.pdf#page=185)** · [Authoring and verification](CONTEXT.md)
-
-Nim 2.4.2 checked 84 complete modules containing 420 forms, rejected 58 single-substitution variants and executed 120 library assertions. The offline trainer has 420 gap prompts, 420 whole-line prompts and 120 result prompts.
-
-<details><summary>Earlier editions</summary>
-
-[v8](nim-v8.pdf) · [v7](nim-v7.pdf) · [v6](nim-v6.pdf) · [v5](nim-v5.pdf) · [v4](nim-v4.pdf) · [v3](nim-v3.pdf) · [v2](nim-v2.pdf) · [v1](nim-v1.html)
-
-</details>
+Earlier: [v9](nim-v9.pdf) · [v8](nim-v8.pdf) · [v7](nim-v7.pdf) · [v6](nim-v6.pdf) · [v5](nim-v5.pdf) · [v4](nim-v4.pdf) · [v3](nim-v3.pdf) · [v2](nim-v2.pdf) · [v1](nim-v1.html)

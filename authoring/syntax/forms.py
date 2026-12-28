@@ -11,7 +11,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-EDITION = 'nim-v9'
+EDITION = 'nim-v10'
 VERSION = '2.4.2'
 GAP = '___'
 

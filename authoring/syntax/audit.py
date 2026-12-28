@@ -26,7 +26,8 @@ def check_book(sheets):
     directory = index+len(chunks(terms(sheets),30))
     lib = [s for s in sheets if s.imports]
     results = directory + len(chunks(lib,12))
-    assert pages == len(doc.get_toc()) == results+len(lib)
+    lines = results+len(lib)
+    assert pages == len(doc.get_toc()) == lines + len(sheets)
     links = 0
     for p in doc:
         targets = p.get_links()
@@ -44,6 +45,13 @@ def check_book(sheets):
         test = doc[start+i+len(sheets)]
         assert test.number in [l['page'] for l in ref.get_links()]
         assert ref.number in [l['page'] for l in test.get_links()]
+        writing = doc[lines+i]
+        assert writing.number in [l['page'] for l in test.get_links()]
+        assert {ref.number, test.number} <= {l['page'] for l in writing.get_links()}
+        writing_text = compact(writing.get_text())
+        assert writing_text.count(GAP) == 5
+        for f in s.forms:
+            assert compact(f.blank) in writing_text and compact(f.prompt) in writing_text, s.title
         for page,drill in [(ref,False),(test,True)]:
             text = compact(page.get_text())
             if s.imports:
@@ -89,7 +97,7 @@ def check_site(sheets):
         assert [(a,b64decode(b).decode()) for a,b in files[1:]] == [
             (f'{m}{s.n:02}.nim',s.source(m)) for s in sheets for m in modes(s)]
         keys = [item for s in sheets for f in s.forms for item in (f.answer,f.full,f.expected) if item]
-        fields = page.locator('.practice input')
+        fields = page.locator('.sheet .practice input[type=text]')
         assert fields.count()==len(keys)
         bad = fields.evaluate_all('''(fields,keys)=>fields.flatMap((input,i)=>{
           input.value=keys[i]; const valid=input.matches(':valid');
@@ -99,35 +107,41 @@ def check_site(sheets):
         assert not bad, bad
         for width in [320,360,390,820,1280]:
             page.set_viewport_size({'width':width,'height':800})
-            for mode in MODES:
-                page.locator(f'.modes input[value={mode}]').evaluate_all('els=>els.forEach(e=>e.checked=true)')
+            for mode in ('map','s68','line68','result68','gap68'):
+                page.goto(site.as_uri()+'#'+mode)
                 assert page.evaluate('document.documentElement.scrollWidth')==width,(mode,width)
         page.locator('nav a[href="#map"]').click()
-        page.locator('a[href="#s1"]').first.click()
+        page.locator('.start a[href="#gap1"]').click()
         first = page.locator('#s1')
+        assert not page.locator('.sheet .answer:visible').count()
+        first.locator('a[href="#gap2"]').click()
+        assert page.locator('#s2 .gap.practice').first.is_visible()
+        page.locator('#s2 footer a[href="#gap1"]').click()
         for mode in ('gap','line'):
-            first.locator(f'input[value={mode}]').check()
+            first.locator(f'a.to-{mode}').click()
             assert not first.locator('section .answer').first.is_visible()
             block = first.locator('.'+mode+'.practice').first
-            block.locator('input').fill(keys[int(mode=='line')])
-            assert block.locator('input').evaluate('e=>e.matches(":valid")')
-            block.locator('.solution summary').click()
+            cell = first.locator('.tracker span').first
+            initial = cell.evaluate('e=>getComputedStyle(e).backgroundColor')
+            block.locator('input[type=text]').fill(keys[int(mode=='line')])
+            assert cell.evaluate('e=>getComputedStyle(e).backgroundColor') != initial
+            block.locator('.solution label').click()
             assert block.locator('.solution pre').is_visible()
         first.locator('button').click()
-        assert first.locator('section .answer').first.is_visible()
-        assert not first.locator('.practice input:valid').count()
+        assert first.locator('.line.practice').first.is_visible()
+        assert not first.locator('input[type=text]:valid, input:checked, .solution pre:visible').count()
         page.locator('nav a[href="#library"]').click()
         page.locator('.catalog a[href="#s68"]').click()
         sheet = page.locator('#s68')
-        sheet.locator('input[value=result]').check()
+        sheet.locator('.to-result').click()
         assert sheet.locator('.result .check').first.is_visible()
         assert not sheet.locator('.answer .check').first.is_visible()
         for i,f in enumerate(sheets[67].forms):
-            sheet.locator('.result input').nth(i).fill(f.expected)
+            sheet.locator('.result input[type=text]').nth(i).fill(f.expected)
         assert '5 / 5' in sheet.locator('.intro.result').evaluate('e=>getComputedStyle(e,"::after").content')
-        sheet.locator('.result input').first.fill('0')
+        sheet.locator('.result input[type=text]').first.fill('0')
         assert '5 / 5' not in sheet.locator('.intro.result').evaluate('e=>getComputedStyle(e,"::after").content')
-        sheet.locator('.result details summary').first.click()
+        sheet.locator('.result .solution label').first.click()
         assert sheet.locator('.result .solution pre').first.is_visible()
         with page.expect_download() as downloaded:
             page.locator('nav a[download]').click()

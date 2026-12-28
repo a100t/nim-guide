@@ -1,4 +1,4 @@
-# Nim 2.4.2 · Syntax · v9
+# Nim 2.4.2 · Syntax trainer
 
 **The goal is fluent production of Nim syntax from memory.** Teach exact declarations, expressions, punctuation, indentation and substitution. Keep identifiers short. Show the form first and put the precise rule immediately below. Include useful standard-library operations as compact import, call and checked result triples. Contrast similar spellings, especially mutating vs returning a copy. Keep application walkthroughs and codebase comprehension out of the trainer.
 
@@ -10,7 +10,8 @@ The active authoring source is `authoring/syntax/`. `index.html` is the current 
 - An optional `!` line names a form number, rejected substitution and reason. The replacement must fail under `nim check` in the same module. An expression that parses but might fail at runtime is not a valid rejection.
 - Library sheets start with `> import std/...` after the header and add `= expression | expected` after each form. Each becomes a `doAssert` immediately after the snippet. Use stable expected values, never unspecified hash order or local timezone. In Results mode the entire right-hand side becomes the blank.
 - `marks.txt` links punctuation and contrasts to actual lines by `sheet.form`, independent of page numbers. The v9 PDF has the forms on pp. 9–92, drills on pp. 93–176, symbols on pp. 177–184, index on pp. 185–198, import directory on pp. 199–200 and result drills on pp. 201–224.
-- Set `EDITION` in `forms.py` before publishing a new edition. Regenerate snapshots rather than hand-editing them. Use the existing tools; no new Nim toolchain is needed.
+- Set `EDITION` in `forms.py` and append a line to `editions.txt` before publishing. Run `python authoring/syntax/release.py --nim` to check the compiler inputs, generate the PDF, Typst, ZIP and reader, run both audits and refresh README with calculated page links. For purely presentational edits without changes to checked inputs omit `--nim`. Keep all older release files intact. Use the existing tools.
+- Since v10 the active sheet mode is encoded in the fragment (`#s1`, `#gap1`, `#line1`, `#result61`). Never reveal an answer while navigating between drills. Reveals use form controls to support a complete script-free reset.
 
 ## Check and build from the repository root
 

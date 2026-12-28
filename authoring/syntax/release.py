@@ -1,0 +1,56 @@
+"""Build the current edition, verify its artifacts and generate the repository landing page."""
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+import audit
+import build
+from forms import EDITION, HERE, ROOT, VERSION, read_sheets
+
+
+def landing(sheets, layout):
+    number = int(build.NUMBER)
+    raw = 'https://github.com/a100t/nim-guide/raw/refs/heads/main/'
+    lib = [s for s in sheets if s.imports]
+    def page(p, label=None):
+        return f'[{label or "p. "+str(p)}]({EDITION}.pdf#page={p})'
+    features = (HERE/'editions.txt').read_text(encoding='utf8').strip().splitlines()
+    assert len(features) == number-9
+    out = [f'# Nim {VERSION} · Syntax & standard library', '',
+           f'**[Download the offline trainer]({raw}{EDITION}.html)** · [{layout["pages"]}-page PDF]({EDITION}.pdf) · [Nim practice kit]({raw}{build.ZIP}) · [Typst]({EDITION}.typ)', '',
+           f'**v{number}** · {features[-1]}', '',
+           'Open the downloaded HTML or `index.html` locally. Choose a mode beside any sheet. **Next** keeps that mode. Correct answers light up the numbered markers. **Reset sheet** clears answers and closes reveals. No JavaScript or network connection is required.', '',
+           ' | '.join(page(layout[k],label) for k,label in [('forms','Forms'),('gaps','Gaps'),('lines','Lines'),('library','Imports'),('results','Results'),('symbols','Symbols'),('index','A–Z')]), '',
+           '```nim', 'import std/sequtils', 'var xs = @[1, 2, 3]', 'let zs = xs.filterIt(it > 1)', 'doAssert xs == @[1, 2, 3]', 'xs.keepItIf(it > 1)', 'doAssert xs == zs', '```', '',
+           '`filterIt` returns a new sequence. `keepItIf` changes the receiver. '+page(layout['forms']+67,'Compare the spellings')+' · '+page(layout['results']+7,'Predict their results'), '',
+           '## Pick a sheet', '', '| Sheets | Topic | Forms | Gaps | Lines | Results |','| --- | --- | --- | --- | --- | --- |']
+    for group in build.chunks(sheets,6):
+        s = group[0]
+        links = ' | '.join(page(layout[k]+s.n-1) for k in ('forms','gaps','lines'))
+        results = page(layout['results']+lib.index(s)) if s.imports else '—'
+        out.append(f'| {s.n:02}–{group[-1].n:02} | {s.group} | {links} | {results} |')
+    out += ['', '## Practice', '',
+            '- **Gaps:** supply the missing tokens. **Lines:** type the complete target line, omitting leading indentation. Use the frame for a hint.',
+            '- **Results:** fill in the right-hand side of each library assertion. The bindings on a sheet carry forward.',
+            '- The trainer checks exact spelling. For alternatives, replace `___` in the extracted kit. Use `nim check line/s01.nim` for syntax and types or `nim c -r result/s68.nim` for executable checks. Run `nim c -r library.nim` for all library answers.', '',
+            f'{len(sheets)} sheets · {len(sheets)*5} forms · {sum(bool(s.trap) for s in sheets)} checked rejections · {len(lib)*5} library assertions. [Authoring notes](CONTEXT.md)', '',
+            '## Editions', '']
+    for i,description in reversed(list(enumerate(features,10))):
+        out.append(f'- [v{i}](nim-v{i}.pdf) · [HTML]({raw}nim-v{i}.html) · [ZIP](nim-v{i}-examples.zip) · {description}')
+    out += ['', 'Earlier: '+' · '.join(f'[v{i}](nim-v{i}.pdf)' for i in range(9,1,-1))+' · [v1](nim-v1.html)']
+    (ROOT/'README.md').write_text('\n'.join(out)+'\n',encoding='utf8',newline='\n')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--nim',action='store_true',help='run Nim checks when the sheet inputs changed')
+    args = parser.parse_args()
+    if args.nim:
+        subprocess.run([sys.executable, str(HERE/'forms.py')],check=True)
+    sheets = read_sheets()
+    build.html(sheets)
+    layout = build.book(sheets)
+    subprocess.run(['typst','compile',EDITION+'.typ'],cwd=ROOT,check=True)
+    audit.check_book(sheets)
+    audit.check_site(sheets)
+    landing(sheets,layout)
