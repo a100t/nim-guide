@@ -6,6 +6,8 @@ The active authoring source is `authoring/syntax/`. `index.html` is the current 
 
 ## Edit
 
+Keep the syntax and drill indexes separate in every edition. The reference lists one link per topic, including standard-library topics. No drill links or mode buttons under the chapter entries. Use the dedicated Drills directory for practice navigation in PDF, HTML and README.
+
 - Each numbered text file contains six `@@` sheets. Each sheet is one complete Nim module, split into five successive forms. Each `?` line gives the prompt, a separator ` | ` and the rule. Put `«…»` around the exact tokens to recall. The containing line is also a whole-line drill. Keep the indentation outside the markers. Both exercises must reconstruct the original source.
 - An optional `!` line names a form number, rejected substitution and reason. The replacement must fail under `nim check` in the same module. An expression that parses but might fail at runtime is not a valid rejection.
 - Library sheets start with `> import std/...` after the header and add `= expression | expected` after each form. Each becomes a `doAssert` immediately after the snippet. Use stable expected values, never unspecified hash order or local timezone. In Results mode the entire right-hand side becomes the blank.

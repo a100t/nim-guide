@@ -26,12 +26,27 @@ def check_book(sheets):
             assert z.read(name) == text.encode(), name
     doc = pdf.open(ROOT/(EDITION+'.pdf'))
     pages = len(doc)
-    start = 1 + len(chunks(sheets,12))
-    index = start + 2*len(sheets) + len(list(marks(sheets)))
+    groups = chunks(sheets,12)
+    start = 1 + len(groups)
+    drills = start+len(sheets)
+    gaps = drills+1+len(groups)
+    index = gaps + len(sheets) + len(list(marks(sheets)))
     directory = index+len(chunks(terms(sheets),30))
     lib = [s for s in sheets if s.imports]
     results = directory + len(chunks(lib,12))
     lines = results+len(lib)
+    hub = {l['page'] for l in doc[drills].get_links()}
+    def entries(page):
+        return {l['page'] for l in page.get_links() if page.get_textbox(l['from']).strip() not in ('Prev','Next')}
+    for i, group in enumerate(groups,1):
+        syntax = entries(doc[i])
+        practice = entries(doc[drills+i])
+        assert drills+i in hub
+        assert syntax.intersection(range(start,drills)) == {start+s.n-1 for s in group}
+        for base,topics in [(gaps,sheets),(lines,sheets),(results,lib)]:
+            destinations = set(range(base,base+len(topics)))
+            assert not syntax.intersection(destinations)
+            assert practice.intersection(destinations) == {base+topics.index(s) for s in group if s in topics}
     fix = lines+len(sheets)
     fixes = repairs(sheets)
     mix = fix+1+len(fixes)
@@ -61,7 +76,7 @@ def check_book(sheets):
             p.get_pixmap(matrix=pdf.Matrix(1.35,1.35)).save(dest/f'syntax{p.number+1}.png')
     for i,s in enumerate(sheets):
         ref = doc[start+i]
-        test = doc[start+i+len(sheets)]
+        test = doc[gaps+i]
         assert test.number in [l['page'] for l in ref.get_links()]
         assert ref.number in [l['page'] for l in test.get_links()]
         writing = doc[lines+i]
@@ -88,7 +103,7 @@ def check_book(sheets):
         result = doc[results+i]
         assert reference in [l['page'] for l in entry.get_links()]
         assert reference in [l['page'] for l in result.get_links()]
-        assert result.number in [l['page'] for l in doc[reference].get_links()]
+        assert result.number in [l['page'] for l in doc[gaps+s.n-1].get_links()]
         text = compact(result.get_text())
         assert text.count(GAP)==5 and compact(s.imports) in text
         for f in s.forms:
@@ -149,7 +164,7 @@ def check_site(sheets):
         assert not bad, bad
         for width in [320,360,390,820,1280]:
             page.set_viewport_size({'width':width,'height':800})
-            for mode in ('map','s68','line68','result68','gap68','mix1','b01','fix1'):
+            for mode in ('map','drills','s68','line68','result68','gap68','mix1','b01','fix1'):
                 page.goto(site.as_uri()+'#'+mode)
                 assert page.evaluate('document.documentElement.scrollWidth')==width,(mode,width)
         repair = page.locator('#fix1')
@@ -157,6 +172,8 @@ def check_site(sheets):
         assert repair.locator('.solution pre').first.text_content() == keys[0]
         repair.locator('button').click()
         assert not repair.locator('.solution pre:visible').count()
+        page.locator('nav a[href="#drills"]').click()
+        page.locator('#drills a[href="#mix"]').click()
         page.locator('a[href="#mix1"]').first.click()
         round_one = page.locator('#mix1')
         round_one.locator('.blind input').check()
@@ -170,7 +187,16 @@ def check_site(sheets):
         round_one.locator('a[href="#mix2"]').click()
         assert not page.locator('#mix2 .solution pre:visible').count()
         page.locator('nav a[href="#map"]').click()
-        page.locator('.start a[href="#gap1"]').click()
+        refs = page.locator('#syntax-index a, .catalog a').evaluate_all('links=>links.map(a=>a.hash)')
+        assert sorted(refs)==sorted(f'#s{s.n}' for s in sheets)
+        assert not page.locator('#drills').is_visible()
+        page.locator('nav a[href="#drills"]').click()
+        assert not page.locator('#syntax-index').is_visible()
+        for mode in ('line','result','gap'):
+            page.locator(f'#drills input[value={mode}] + span').click()
+            targets = page.locator('[data-drill]:visible').evaluate_all('links=>links.map(a=>a.hash)')
+            assert targets==[f'#{mode}{s.n}' for s in sheets if mode in modes(s)]
+        page.locator('#drills a[href="#gap1"]').click()
         first = page.locator('#s1')
         assert not page.locator('.sheet .answer:visible').count()
         first.locator('a[href="#gap2"]').click()
@@ -203,6 +229,8 @@ def check_site(sheets):
         assert '5 / 5' not in sheet.locator('.intro.result').evaluate('e=>getComputedStyle(e,"::after").content')
         sheet.locator('.result .solution label').first.click()
         assert sheet.locator('.result .solution pre').first.is_visible()
+        page.locator('nav a[href="#drills"]').click()
+        page.locator('#drills a[href="#blocks"]').click()
         page.locator('a[href="#b01"]').first.click()
         form = page.locator('#b01')
         for i,line in enumerate(blocks.blocks()[0].lines):

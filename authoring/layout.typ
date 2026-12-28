@@ -30,6 +30,14 @@
 }))
 #let rail(links) = block(above: 6pt, below: 6pt, grid(columns: (1fr,) * links.len(), gutter: 4pt,
   ..links.map(((n, on)) => go(n, block(width: 100%, radius: 4pt, inset: (y: 5pt), fill: if on {ink} else {rgb("e8eef7")}, align(center, num(n, if on {sun} else {blue})))))))
+#let drill-table(headers, rows) = {
+  let cells = rows.map(((name, targets)) => {
+    (text(size: 12.5pt, weight: 600, name),) + targets.map(p => go(p,
+      block(width: 100%, radius: 4pt, inset: (y: 6pt), fill: light, align(center, num(p)))))
+  }).flatten()
+  grid(columns: (1fr,) + (46pt,) * headers.len(), gutter: 4pt, align: horizon,
+    cap("Sheet"), ..headers.map(h => align(center, cap(h))), ..cells)
+}
 #let mast(kicker, title, p) = {
   block(width: 100%, above: 0pt, below: 7pt, [#box(fill: sun, radius: 2pt, inset: 3pt, cap("N", ink)) #h(1pt)#cap(kicker, sea) #h(1fr)#num(p, dim)])
   heading(level: 1, title)

@@ -18,17 +18,16 @@ def landing(sheets, layout):
     out = [f'# Nim {VERSION} · Syntax & standard library', '',
            f'**[Download the offline trainer]({raw}{EDITION}.html)** · [{layout["pages"]}-page PDF]({EDITION}.pdf) · [Nim practice kit]({raw}{build.ZIP}) · [Typst]({EDITION}.typ)', '',
            f'**v{number}** · {features[-1]}', '',
-           'Open the downloaded HTML or `index.html` locally. Choose a mode beside any sheet. **Next** keeps that mode. Correct answers light up the numbered markers. **Reset sheet** clears answers and closes reveals. No JavaScript or network connection is required.', '',
-           ' | '.join(page(layout[k],label) for k,label in [('forms','Forms'),('gaps','Gaps'),('lines','Lines'),('library','Imports'),('results','Results'),('repairs','Repairs'),('mixed','Mixed recall'),('symbols','Symbols'),('index','A–Z')]), '',
+           'Open the downloaded HTML or `index.html` locally. **Syntax** opens the reference. **Drills** lets you choose a mode and then a topic. **Next** keeps that mode. No JavaScript or network connection is required.', '',
+           ' · '.join(page(layout[k],label) for k,label in [('syntax','Syntax index'),('drills','Drill index'),('library','Imports'),('symbols','Symbols'),('index','A–Z')]), '',
            '```nim', 'import std/sequtils', 'var xs = @[1, 2, 3]', 'let zs = xs.filterIt(it > 1)', 'doAssert xs == @[1, 2, 3]', 'xs.keepItIf(it > 1)', 'doAssert xs == zs', '```', '',
            '`filterIt` returns a new sequence. `keepItIf` changes the receiver. '+page(layout['forms']+67,'Compare the spellings')+' · '+page(layout['results']+7,'Predict their results'), '',
-           '## Pick a sheet', '', '| Sheets | Topic | Forms | Gaps | Lines | Results |','| --- | --- | --- | --- | --- | --- |']
+           '## Syntax index', '', '| Sheets | Topic |','| --- | --- |']
     for group in build.chunks(sheets,6):
         s = group[0]
-        links = ' | '.join(page(layout[k]+s.n-1) for k in ('forms','gaps','lines'))
-        results = page(layout['results']+lib.index(s)) if s.imports else '—'
-        out.append(f'| {s.n:02}–{group[-1].n:02} | {s.group} | {links} | {results} |')
-    out += ['', '## Practice', '',
+        out.append(f'| {s.n:02}–{group[-1].n:02} | {page(layout["forms"]+s.n-1,s.group)} |')
+    out += ['', '## Drill index', '',
+            ' · '.join(page(layout[k],label) for k,label in [('drills','All topics'),('gaps','Gaps'),('lines','Lines'),('results','Results'),('repairs','Repairs'),('mixed','Mixed recall'),('blocks','Blocks')]), '',
             '- **Gaps:** supply the missing tokens. **Lines:** type the complete target line, omitting leading indentation. Use the frame for a hint.',
             '- **'+page(layout['blocks'],'Blocks')+':** write whole constructs using two spaces per indentation level. Try `recall block 3` or replace the error marker in `blocks/work/b01.nim` and run `nim c -r blocks/work/b01.nim`.',
             '- **Shuffle:** compile `nim c recall.nim` inside the extracted ZIP. On Windows, run `.\\recall.exe all 10`, then `.\\recall.exe review`. On other platforms use `./recall`. Use `:show` to mark a miss, `:context` for earlier bindings and `:quit` to finish. Only missed card IDs are saved locally. '+page(layout['shuffle'],'All commands'),

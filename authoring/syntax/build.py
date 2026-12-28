@@ -261,8 +261,21 @@ def round_html(prefix, heading, groups, instruction, names=None):
     return '\n'.join(parts)
 
 
-def practice_link(s):
-    return '<div class="pick">' + ''.join(link(route(s,m), LABELS[m]) for m in modes(s)) + '</div>'
+def drill_directory(sheets):
+    parts = ['<div id="drills"><h2>Drill index</h2>',
+             '<div class="start">'+link('fix','Repairs')+link('mix','Mixed')+link('blocks','Blocks')+link('shuffle','Shuffle')+'</div>',
+             '<p class="guide">Choose a mode, then a topic. Next stays in the same mode. Results covers library sheets.</p>',
+             '<div class="modes" role="group" aria-label="Drill mode">']
+    for m in MODES[1:]:
+        parts.append(f'<label><input type="radio" name="drill-mode" value="{m}" {"checked" if m=="gap" else ""}><span>{LABELS[m]}</span></label>')
+    parts.append('</div><div class="grid">')
+    for group in chunks(sheets,6):
+        parts.append(f'<div class="{"library-group" if group[0].imports else "language-group"}"><h3>{escape(group[0].group)}</h3>')
+        for s in group:
+            for m in modes(s)[1:]:
+                parts.append(f'<a class="topic" data-drill="{m}" href="#{route(s,m)}">{s.n:02} · {escape(s.title)}</a>')
+        parts.append('</div>')
+    return '\n'.join(parts)+'</div></div>'
 
 
 def block_html(items):
@@ -308,8 +321,8 @@ def sheet_html(s, routes, repair_links):
         src = data(s.source(mode).encode())
         parts.append(f'<a class="{mode}" download="{mode}{s.n:02}.nim" href="data:text/plain;base64,{src}">{mode}{s.n:02}.nim ↓</a>')
     parts.append('<button type="reset">Reset sheet</button></div>')
-    home = link('library','Stdlib') if s.imports else link('map','Sheets')
     for m in modes(s):
+        home = link('drills','Drills') if m!='answer' else link('library','Stdlib') if s.imports else link('map','Syntax')
         sequence = routes[m]
         pos = sequence.index(s)
         prev = route(sequence[pos-1],m) if pos else 'map'
@@ -331,29 +344,30 @@ def html(sheets):
     repair_links = {c.sheet:f'fix{i}' for i,g in enumerate(fixes,1) for c in g}
     out = [f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nim {VERSION} · Syntax and standard library</title><style>{css}</style>
-<nav>{link('map','Sheets')}{link('library','Stdlib')}{link('marks','Symbols')}{link('terms','A–Z')}
+<nav>{link('map','Syntax')}{link('drills','Drills')}{link('library','Stdlib')}{link('marks','Symbols')}{link('terms','A–Z')}
 <a download="{ZIP}" href="data:application/zip;base64,{data((ROOT/ZIP).read_bytes())}">ZIP ↓</a></nav>
 <main><header id="map"><small>Nim {VERSION}  /  Syntax {NUMBER}</small><h1>Write it from memory.</h1>
-<p>Start from a blank. Move through the sheets in the same mode.</p>
-<div class="start">{link('gap1','Gaps →')}{link('line1','Lines →')}{link(route(routes['result'][0],'result'),'Results →')}{link('fix','Repairs →')}{link('mix','Mixed →')}{link('blocks','Blocks →')}{link('shuffle','Shuffle →')}</div></header>
-<p class="guide">{len(sheets)*5} forms · {len(sheets)} sheets. Choose Forms to study, Gaps to recall tokens or Lines to write from memory. The trainer checks exact spellings. Nim may accept other forms.</p><div class="grid">''']
+<p>{len(sheets)*5} forms · {len(sheets)} sheets</p></header>
+<h2>Syntax index</h2><div class="grid" id="syntax-index">''']
     for group in chunks([s for s in sheets if not s.imports],6):
         out.append(f'<div><h3>{escape(group[0].group)}</h3>')
-        out.extend(f'<div class="topic"><strong>{s.n:02} · {escape(s.title)}</strong>{practice_link(s)}</div>' for s in group)
+        out.extend(f'<a class="topic" href="#s{s.n}">{s.n:02} · {escape(s.title)}</a>' for s in group)
         out.append('</div>')
-    out.append('</div><h2 id="library">Standard library</h2><p>Choose an import. Each sheet has five calls and five executable checks. Use Results to hide the expected values.</p><div class="catalog">')
+    out.append('</div><h2 id="library">Standard library</h2><div class="catalog">')
     for s in library(sheets):
-        out.append(f'<div class="topic"><strong>{s.n:02} · {escape(s.title)}</strong><code>{escape(s.imports)}</code>{practice_link(s)}</div>')
-    out.append('''</div><div class="topic" id="shuffle"><h2>Shuffle and revisit misses</h2>
+        out.append(f'<a class="topic" href="#s{s.n}">{s.n:02} · {escape(s.title)}<code>{escape(s.imports)}</code></a>')
+    out.append('</div>')
+    out.append(drill_directory(sheets))
+    out.append('''<div class="topic" id="shuffle"><h2>Shuffle and revisit misses</h2>
 <p>Extract the ZIP. Run <code>nim c recall.nim</code> in its root. The questions are built into your local executable.</p>
 <pre>./recall all 10\n./recall line 5 37\n./recall block 3\n./recall exam 20\n./recall status\n./recall review</pre>
 <p><code>exam</code> gives you a shuffled set of mixed blanks. Corrections appear after the score. Use <code>:show</code> to skip a question for review.</p>
 <p>A typo gets a position hint and one retry. A card stays in review until you recall it on the first try. To bring earlier misses forward, run <code>./recall carry nim-v15-missed.txt</code> with the path to your old file.</p>
 <p>On Windows use <code>.\\recall.exe</code>. Enter <code>:context</code> for earlier declarations, <code>:show</code> to reveal and mark a miss, or <code>:quit</code> to finish. Only missed card IDs are saved, beside the executable.</p></div>''')
-    out.append(round_html('fix','Repair a rejected line',fixes,'Rewrite each line without leading indentation.'))
-    out.append(round_html('mix','Mixed recall',list(mixes.values()),'Fill each blank independently.',list(mixes)))
+    out.append('<div class="extra-drills">'+round_html('fix','Repair a rejected line',fixes,'Rewrite each line without leading indentation.')+'</div>')
+    out.append('<div class="extra-drills">'+round_html('mix','Mixed recall',list(mixes.values()),'Fill each blank independently.',list(mixes))+'</div>')
     out.extend(sheet_html(s,routes,repair_links) for s in sheets)
-    out.append(block_html(blocks.blocks()))
+    out.append('<div class="extra-drills">'+block_html(blocks.blocks())+'</div>')
     out.append('<h2 id="marks">Symbols</h2>')
     for name, entries in marks(sheets):
         out.append(f'<h3>{escape(name)}</h3>')
@@ -379,8 +393,10 @@ def book(sheets):
     index = chunks(terms(sheets),30)
     lib = [s for s in sheets if s.imports]
     modules = chunks(library(sheets), 12)
-    start = 2 + len(chunks(sections,2))
-    practice = start + len(sheets)
+    directories = chunks(sections,2)
+    start = 2 + len(directories)
+    drill_index = start + len(sheets)
+    practice = drill_index + 1 + len(directories)
     compare = practice + len(sheets)
     lookup = compare + len(symbols)
     directory = lookup + len(index)
@@ -398,7 +414,7 @@ def book(sheets):
     pages = shuffle
     out = [f'#set document(title: "Nim {VERSION} · Syntax", date: none)',
            f'#let version = "{VERSION}"\n#let edition = "{EDITION}"',
-           f'#let toc = 2\n#let practice = {practice}\n#let compare = {compare}\n#let terms = {lookup}\n#let pages = {pages}',
+           f'#let toc = 2\n#let practice = {drill_index}\n#let compare = {compare}\n#let terms = {lookup}\n#let pages = {pages}',
            (HERE.parent/'layout.typ').read_text(encoding='utf8')]
     page = 0
     def begin(kicker, title):
@@ -407,7 +423,7 @@ def book(sheets):
         out.append(f'\n#mast({q(kicker)}, {q(title)}, {page})')
 
     def end():
-        out.append(f'#foot({page}, contents: "Sheets", alternatives: "Symbols", exercises: "Drill")')
+        out.append(f'#foot({page}, contents: "Syntax", alternatives: "Symbols", exercises: "Drills")')
 
     def tag(target, title, dark=False):
         assert 1 <= target <= pages
@@ -420,16 +436,9 @@ def book(sheets):
     begin(f'Nim {VERSION}   /   Edition {NUMBER}', 'Syntax')
     cover = '\n'.join(f.code for f in sheets[36].forms[:2])
     out.append(f'#listing({q(cover)})')
-    out.append('#text("Five forms per sheet. Memorize the spellings, then switch to the matching drill and replace each blank.")')
-    tag(start, f'Forms  ·  {len(sheets)*5} spellings', True)
+    tag(2, f'Syntax index  ·  {len(sheets)} sheets', True)
+    tag(drill_index, 'Drill index  ·  practice by topic or mode', True)
     tag(directory, f'Standard library  ·  {len(lib)} sheets by import', True)
-    tag(practice, 'Drills  ·  fill the missing syntax', True)
-    tag(lines, 'Lines  ·  write from memory', True)
-    tag(fix,f'Repairs  ·  {len(fix_pages)} rejected lines',True)
-    tag(mix,f'Mixed recall  ·  {len(mixes)} rounds',True)
-    tag(constructs,f'Blocks  ·  {len(units)} complete constructs',True)
-    tag(shuffle,'Shuffle and revisit misses  ·  local trainer',True)
-    tag(results, f'Results  ·  {len(lib)*5} checked expressions', True)
     tag(compare, 'Symbols  ·  compare the same mark', True)
     tag(lookup, 'A–Z  ·  jump to a form', True)
     out.append('#bar("Sheets")')
@@ -439,15 +448,44 @@ def book(sheets):
     for i,(name,_) in enumerate(symbols):
         tag(compare+i,name)
     end()
-    for groups in chunks(sections,2):
-        begin('Sheets',f'{groups[0][0].n:02}–{groups[-1][-1].n:02}   /   Syntax')
+    for groups in directories:
+        begin('Syntax index',f'{groups[0][0].n:02}–{groups[-1][-1].n:02}   /   Syntax')
         rail(2,start-2)
         for group in groups:
             out.append(f'#bar({q(group[0].group)})')
             for s in group:
                 tag(start+s.n-1,f'{s.n:02}   {s.title}')
-                tag(practice+s.n-1,f'Drill  {s.n:02}',True)
         end()
+    def drill_pages():
+        assert page+1 == drill_index
+        begin('Practice','Drill index')
+        out.append('#bar("By topic")')
+        for i,groups in enumerate(directories,1):
+            names = ' / '.join(group[0].group for group in groups)
+            tag(drill_index+i,f'{groups[0][0].n:02}–{groups[-1][-1].n:02}   {names}')
+        out.append('#bar("By mode")')
+        tag(practice,'Gaps  ·  fill the missing syntax',True)
+        tag(lines,'Lines  ·  write from memory',True)
+        tag(results,f'Results  ·  {len(lib)*5} checked expressions',True)
+        tag(fix,f'Repairs  ·  {len(fix_pages)} rejected lines',True)
+        tag(mix,f'Mixed recall  ·  {len(mixes)} rounds',True)
+        tag(constructs,f'Blocks  ·  {len(units)} complete constructs',True)
+        tag(shuffle,'Shuffle and revisit misses  ·  local trainer',True)
+        end()
+        for groups in directories:
+            begin('Drill index',f'{groups[0][0].n:02}–{groups[-1][-1].n:02}   /   Drills')
+            rail(drill_index+1,len(directories))
+            for group in groups:
+                out.append(f'#bar({q(group[0].group)})')
+                headers = ', '.join(q(LABELS[m]) for m in modes(group[0])[1:])
+                out.append(f'#drill-table(({headers}), (')
+                for s in group:
+                    targets = [practice+s.n-1, lines+s.n-1]
+                    if s.imports:
+                        targets.append(results+lib.index(s))
+                    out.append(f'  ({q(f"{s.n:02}   {s.title}")}, ({", ".join(map(str,targets))})),')
+                out.append('))')
+            end()
     def sheet_page(s, mode, first, pos):
         drill = mode == 'Drill'
         line = mode == 'Lines'
@@ -455,7 +493,8 @@ def book(sheets):
         begin(f'{mode} {s.n:02}   /   {s.group}',s.title)
         assert page == first + pos
         alt = (practice if mode=='Forms' else start)+s.n-1
-        tag(alt,'Cover the answers  ·  drill' if mode=='Forms' else 'Reveal the five forms',True)
+        if mode != 'Forms':
+            tag(alt,'Reveal the five forms',True)
         if s.imports:
             out.append(f'#listing({q(s.imports)})')
             out.append('#text("Use the bindings in order. Fill each right-hand side.")' if predict else '#text("Read from top to bottom. Bindings carry forward.")')
@@ -477,18 +516,23 @@ def book(sheets):
             out.append(f'#note[#text({q(why)})]')
             tag(fix_pages[s.n],'Practice this repair')
         tag(alt,'Practice these five forms' if mode=='Forms' else 'Check the answers',True)
-        if not line:
+        if drill or predict:
             tag(lines+s.n-1,'Write the five lines from memory')
-        else:
+        elif line:
             tag(practice+s.n-1,'Show the frames')
         if s.imports:
-            if not predict:
+            if drill or line:
                 tag(results+lib.index(s),'Predict these five results')
             tag(directory,'Standard library  ·  find an import')
-        tag(2+(s.n-1)//12,'Sheet index  ·  '+s.group)
+        if mode=='Forms':
+            tag(2+(s.n-1)//12,'Syntax index  ·  '+s.group)
+        else:
+            tag(drill_index+1+(s.n-1)//12,'Drill index  ·  '+s.group)
         rail(first+6*(pos//6),6)
         end()
     for mode, first in [('Forms',start),('Drill',practice)]:
+        if mode=='Drill':
+            drill_pages()
         for i,s in enumerate(sheets):
             sheet_page(s, mode, first, i)
     for name, entries in symbols:
@@ -513,7 +557,6 @@ def book(sheets):
         for s in group:
             out.append(f'#listing({q(s.imports)})')
             tag(start+s.n-1,f'{s.n:02}   {s.title}')
-        tag(results,'Predict the results',True)
         end()
     for i,s in enumerate(lib):
         sheet_page(s,'Results',results,i)
@@ -586,7 +629,7 @@ def book(sheets):
     assert page == pages
     (ROOT/(EDITION+'.typ')).write_text('\n'.join(out)+'\n', encoding='utf8',newline='\n')
     print('Forms',start,'drills',practice,'symbols',compare,'index',lookup,'library',directory,'results',results,'lines',lines,'pages',pages)
-    return dict(forms=start, gaps=practice, symbols=compare, index=lookup, library=directory,
+    return dict(syntax=2, drills=drill_index, forms=start, gaps=practice, symbols=compare, index=lookup, library=directory,
                 results=results, lines=lines, repairs=fix, mixed=mix, blocks=constructs, shuffle=shuffle, pages=pages)
 
 
